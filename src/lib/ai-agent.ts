@@ -1,7 +1,8 @@
 import { COURSE_TOPICS, PARTNERS, type CommunityClass } from '@/data/study-seed';
 import type { StandaloneLearningStyle } from '@/lib/auth-session';
+import { toLocalISODate } from '@/lib/date';
 
-export type SearchIntent = {
+type SearchIntent = {
   topic?: string;
   mode?: 'Online' | 'Offline';
   timeOfDay?: 'morning' | 'afternoon' | 'evening' | 'night';
@@ -49,10 +50,6 @@ function keywordsFor(query: string): SearchIntent {
           ? 'night'
           : undefined;
   return { topic, mode, timeOfDay };
-}
-
-export function parseSearchIntent(query: string): SearchIntent {
-  return keywordsFor(query);
 }
 
 type StyleMatch = { score: number; reasons: string[] };
@@ -227,7 +224,7 @@ export function suggestTopics(openClasses: CommunityClass[], limit = 4): string[
     .slice(0, limit);
 }
 
-export type ClassDraft = {
+type ClassDraft = {
   topic: string;
   note: string;
   date: string;
@@ -258,7 +255,7 @@ export function suggestClassDraft(
   return {
     topic,
     note: `Sesi ${topic} mingguan — bawa satu hal yang mau dilatih bareng.`,
-    date: date.toISOString().slice(0, 10),
+    date: toLocalISODate(date),
     time: '19:00',
     mode: 'Online',
     channel: 'General Study',
@@ -269,7 +266,7 @@ export function suggestClassDraft(
   };
 }
 
-export type DashboardAgentSuggestion = {
+type DashboardAgentSuggestion = {
   title: string;
   detail: string;
   cta: string;
@@ -317,7 +314,7 @@ export function suggestDashboardAction(
   }
 
   const openWithSeat = classes.find(
-    (cls) => cls.participants.length < cls.seats && cls.date >= new Date().toISOString().slice(0, 10)
+    (cls) => cls.participants.length < cls.seats && cls.date >= toLocalISODate()
   );
   if (openWithSeat) {
     return {

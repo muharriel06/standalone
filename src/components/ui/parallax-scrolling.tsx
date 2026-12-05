@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Feather } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export interface ParallaxComponentProps {
+interface ParallaxComponentProps {
   /** Large display headline layered between the mountain peak and foreground silhouette. */
   title?: string;
   /** Optional eyebrow label rendered subtly above the display title. */

@@ -8,7 +8,7 @@ export type StandaloneLearningStyle =
   | 'deep-focus'
   | 'discussion';
 
-export const LEARNING_STYLE_VALUES: StandaloneLearningStyle[] = [
+const LEARNING_STYLE_VALUES: StandaloneLearningStyle[] = [
   'structured',
   'casual',
   'morning',

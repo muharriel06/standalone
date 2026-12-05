@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { ParallaxComponent } from '@/components/ui/parallax-scrolling';
@@ -21,9 +21,9 @@ export function StandaloneSite() {
     <div className="min-h-screen bg-black text-zinc-100">
       {/* Logo Standalone di kiri atas — tanpa latar, hanya logo */}
       <div className="fixed top-5 left-6 z-50">
-        <a href="#" aria-label="Standalone" className="inline-flex items-center">
+        <Link to="/" aria-label="Standalone" className="inline-flex items-center">
           <StandaloneBrand priority className="h-11 w-auto md:h-12" />
-        </a>
+        </Link>
       </div>
 
       {/* Tidak ada navbar di landing page — tombol Login mengambang di kanan atas */}

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-export type AvatarShape = 'square' | 'circle';
+type AvatarShape = 'square' | 'circle';
 
 const POOL_SIZE = 40;
 
@@ -72,7 +72,10 @@ export function AvatarIllustration({
         src={src}
         alt=""
         aria-hidden="true"
+        width={size ?? 96}
+        height={size ?? 96}
         loading="lazy"
+        decoding="async"
         draggable={false}
         className="h-full w-full object-cover"
         style={{ backgroundColor: backdrop }}

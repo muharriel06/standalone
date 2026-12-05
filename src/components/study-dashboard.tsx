@@ -60,6 +60,7 @@ import {
   type WeeklyHour,
 } from '@/data/study-seed';
 import { AvatarIllustration } from '@/components/avatar-illustration';
+import { toLocalISODate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import {
   nextReminder,
@@ -72,7 +73,6 @@ import {
 } from '@/lib/ai-agent';
 
 const SESSIONS_KEY = 'study_sessions_v1';
-const ACCEPTED_KEY = 'study_accepted_v1';
 const CLASSES_KEY = 'study_classes_v1';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -232,7 +232,6 @@ function Mascot({
   name = 'Standalone',
   className,
 }: {
-  gender?: StandaloneGender;
   name?: string;
   className?: string;
 }) {
@@ -549,6 +548,10 @@ function DashboardView({
   const [search, setSearch] = useState('');
   const [bellOpen, setBellOpen] = useState(false);
   const [heroIndex, setHeroIndex] = useState(0);
+  const [reduceMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  const [heroHovered, setHeroHovered] = useState(false);
 
   const weekItems = useMemo(
     () =>
@@ -677,19 +680,25 @@ function DashboardView({
   const onAccent = activeHero.kind !== 'greeting';
 
   useEffect(() => {
-    if (heroSlides.length <= 1) return;
+    if (reduceMotion || heroHovered || heroSlides.length <= 1) return;
     const timer = window.setInterval(() => {
       setHeroIndex((index) => (index + 1) % heroSlides.length);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [heroSlides.length]);
+  }, [reduceMotion, heroHovered, heroSlides.length]);
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:h-full xl:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
       {/* Left column */}
       <div className="flex min-w-0 flex-col gap-5 xl:min-h-0">
         {/* Greeting / promo auto slider (greeting sets the card size) */}
-        <section className="relative overflow-hidden rounded-[26px] bg-[#f1f1f2] px-6 py-7 sm:px-8">
+        <section
+          className="relative overflow-hidden rounded-[26px] bg-[#f1f1f2] px-6 py-7 sm:px-8"
+          onMouseEnter={() => setHeroHovered(true)}
+          onMouseLeave={() => setHeroHovered(false)}
+          onFocus={() => setHeroHovered(true)}
+          onBlur={() => setHeroHovered(false)}
+        >
           <div
             className={cn('relative z-10', activeHero.kind === 'greeting' ? '' : 'invisible')}
             aria-hidden={activeHero.kind !== 'greeting'}
@@ -718,7 +727,6 @@ function DashboardView({
               </div>
               <Mascot
                 name={user.name}
-                gender={user.gender ?? 'male'}
                 className="pointer-events-none absolute -bottom-2 right-4 h-[130px] w-[130px] rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.2)] ring-4 ring-white/50 sm:right-8 sm:h-[150px] sm:w-[150px]"
               />
             </>
@@ -736,6 +744,8 @@ function DashboardView({
               <img
                 src="/logo-mark.png"
                 alt="Standalone"
+                loading="lazy"
+                decoding="async"
                 className="pointer-events-none absolute right-5 top-4 z-10 h-14 w-auto object-contain opacity-95 drop-shadow-[0_8px_20px_rgba(0,0,0,0.28)] sm:right-6 sm:top-5 sm:h-16"
               />
 
@@ -780,6 +790,7 @@ function DashboardView({
                 key={index}
                 type="button"
                 aria-label={`Show slide ${index + 1}`}
+                aria-current={index === heroIndex % heroSlides.length ? 'true' : undefined}
                 onClick={() => setHeroIndex(index)}
                 className={cn(
                   'h-1.5 rounded-full transition-all',
@@ -937,6 +948,7 @@ function DashboardView({
                 if (event.key === 'Enter' && search.trim()) onSearchPartners(search.trim());
               }}
               placeholder="Search"
+              aria-label="Cari kelas"
               className="h-11 w-full rounded-[14px] bg-white pl-10 pr-4 text-sm text-[#111] shadow-[0_2px_10px_rgba(0,0,0,0.04)] outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-[#111]/10"
             />
           </div>
@@ -944,6 +956,8 @@ function DashboardView({
             <button
               type="button"
               aria-label="Notifications"
+              aria-expanded={bellOpen}
+              aria-controls="dashboard-notifications"
               onClick={() => setBellOpen((open) => !open)}
               className="relative flex h-11 w-11 items-center justify-center rounded-[14px] bg-white text-zinc-600 shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition-colors hover:text-[#111]"
             >
@@ -951,7 +965,10 @@ function DashboardView({
               <span className="absolute right-3 top-2.5 h-2 w-2 rounded-full bg-[#ef4444]" />
             </button>
             {bellOpen ? (
-              <div className="absolute right-0 top-14 z-30 w-64 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-black/5">
+              <div
+                id="dashboard-notifications"
+                className="absolute right-0 top-14 z-30 w-64 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-black/5"
+              >
                 <p className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                   Notifications
                 </p>
@@ -1010,6 +1027,7 @@ function DashboardView({
               <select
                 value={period}
                 onChange={(event) => setPeriod(event.target.value as 'Weekly' | 'Monthly')}
+                aria-label="Periode statistik"
                 className="appearance-none rounded-lg bg-[#f4f4f5] py-1.5 pl-3 pr-7 text-[11px] font-medium text-[#111] outline-none focus:ring-2 focus:ring-[#111]/10"
               >
                 <option value="Weekly">Weekly</option>
@@ -1023,8 +1041,8 @@ function DashboardView({
             <LineChart data={chartData} />
           ) : (
             <div className="mt-4 space-y-3">
-              {COURSES.map((course, index) => {
-                const progress = [72, 48, 33, 61, 25][index] ?? 20;
+              {COURSES.map((course) => {
+                const progress = course.progress ?? 0;
                 return (
                   <div key={course.id}>
                     <div className="flex items-center justify-between text-[11px]">
@@ -1073,154 +1091,6 @@ function DashboardView({
 /* -------------------------------------------------------------------------- */
 /*                                  Partners                                  */
 /* -------------------------------------------------------------------------- */
-
-function topicMatches(topic: string, query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return false;
-  const t = topic.toLowerCase();
-  return t.includes(q) || q.includes(t);
-}
-
-function partnerRoomMembers(partner: StudyPartner): string[] {
-  const others = PARTNERS.filter((item) => item.id !== partner.id);
-  const seed = partner.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-  const start = seed % others.length;
-  const count = Math.min(2 + (partner.id.length % 3), others.length);
-  return Array.from({ length: count }, (_, index) => others[(start + index) % others.length].name);
-}
-
-function PartnerCard({
-  partner,
-  query,
-  accepted,
-  userName,
-  onSchedule,
-  onAccept,
-  onJoinDiscord,
-}: {
-  partner: StudyPartner;
-  query: string;
-  accepted: boolean;
-  userName: string;
-  onSchedule: (partner: StudyPartner, topic: string) => void;
-  onAccept: (partner: StudyPartner) => void;
-  onJoinDiscord: (channel: string) => void;
-}) {
-  const matchedTopic =
-    partner.topics.find((topic) => topicMatches(topic, query)) ?? partner.topics[0];
-  const room = PARTNER_ROOM[partner.id] ?? { mode: 'Online' as const, channel: 'General Study' };
-  const members = partnerRoomMembers(partner);
-
-  return (
-    <div className="flex h-full flex-col rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-      <div className="flex items-start gap-3.5">
-        <Avatar name={partner.name} size={56} />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <p className="truncate text-[17px] font-semibold text-[#111]">{partner.name}</p>
-          <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-400">{partner.handle}</p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#f4f4f5] px-2.5 py-1 text-[11px] font-medium text-[#111]">
-          <Star className="h-3 w-3 fill-[#111] text-[#111]" />
-          {partner.rating.toFixed(1)}
-        </span>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {partner.topics.map((topic) => (
-          <span
-            key={topic}
-            className={cn(
-              'rounded-full px-2.5 py-1 font-mono text-[10px]',
-              topicMatches(topic, query)
-                ? 'bg-[#111] text-white'
-                : 'bg-zinc-100 text-zinc-600'
-            )}
-          >
-            #{topic}
-          </span>
-        ))}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-zinc-500">
-        <span className="flex items-center gap-1.5">
-          <Clock className="h-4 w-4 shrink-0" />
-          {partner.availability}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <MapPin className="h-4 w-4 shrink-0" />
-          {partner.distanceKm} km away
-        </span>
-      </div>
-
-      {accepted ? (
-        <div className="mt-4 rounded-2xl border border-black/[0.06] bg-[#fafafa] p-3">
-          <div className="flex items-center gap-1.5 text-[12px] text-zinc-500">
-            {room.mode === 'Online' ? (
-              <Headphones className="h-4 w-4" />
-            ) : (
-              <MapPin className="h-4 w-4" />
-            )}
-            {room.mode === 'Online' ? `#${room.channel}` : partner.location}
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <AvatarStack names={[userName, ...members]} size={28} />
-            <span className="text-[12px] font-medium text-zinc-500">
-              {members.length + 1} joined
-            </span>
-          </div>
-          <div className="mt-3">
-            {room.mode === 'Online' ? (
-              <button
-                type="button"
-                onClick={() => onJoinDiscord(room.channel ?? 'General Study')}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#5865F2] py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-              >
-                <Mic className="h-4 w-4" />
-                Join voice
-              </button>
-            ) : (
-              <span className="flex w-full items-center justify-center gap-1.5 truncate rounded-full bg-[#eafaf0] px-3 py-2.5 text-[13px] font-semibold text-[#15803d]">
-                <Check className="h-4 w-4 shrink-0" />
-                Joined · meet at {partner.location}
-              </span>
-            )}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="mt-auto pt-4">
-        {accepted ? (
-          <button
-            type="button"
-            onClick={() => onAccept(partner)}
-            className="inline-flex w-full items-center justify-center rounded-full border border-zinc-200 py-2.5 text-[13px] font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
-          >
-            Leave session
-          </button>
-        ) : (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onSchedule(partner, matchedTopic)}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-zinc-200 py-2.5 text-[13px] font-medium text-[#111] transition-colors hover:bg-zinc-50"
-            >
-              <CalendarPlus className="h-4 w-4" />
-              Schedule
-            </button>
-            <button
-              type="button"
-              onClick={() => onAccept(partner)}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#111] py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-80"
-            >
-              <Check className="h-4 w-4" />
-              Accept
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const CLASS_JOIN_CUTOFF_HOURS = 24;
 const CLASS_DURATION_HOURS = 2;
@@ -1532,7 +1402,7 @@ function ClassDetailModal({
   const weekDone = classWeekComplete(cls);
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} label="Detail kelas">
       <div className="flex items-start gap-3">
         <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#111] text-white">
           <span className="text-[8px] font-medium uppercase leading-none tracking-wider text-white/55">
@@ -1723,7 +1593,7 @@ function ReviewClassModal({
   };
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} label="Beri review">
       <h2 className="text-lg font-bold text-[#111]">Beri review</h2>
 
       <form onSubmit={submit} className="mt-5">
@@ -1801,7 +1671,7 @@ function OpenClassModal({
   const [date, setDate] = useState(() => {
     const next = new Date();
     next.setDate(next.getDate() + 2);
-    return next.toISOString().slice(0, 10);
+    return toLocalISODate(next);
   });
   const [time, setTime] = useState('19:00');
   const [mode, setMode] = useState<'Online' | 'Offline'>('Online');
@@ -1862,7 +1732,7 @@ function OpenClassModal({
   };
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} label="Buka kelas">
       <h2 className="text-lg font-bold text-[#111]">Buka kelas</h2>
 
       <div className="mt-3 rounded-2xl bg-[#f6f6f6] p-3">
@@ -2008,108 +1878,6 @@ function OpenClassModal({
   );
 }
 
-function PartnerDetailModal({
-  partner,
-  topic,
-  onClose,
-  onJoinDiscord,
-}: {
-  partner: StudyPartner;
-  topic: string;
-  onClose: () => void;
-  onJoinDiscord: (channel: string) => void;
-}) {
-  const room = PARTNER_ROOM[partner.id] ?? { mode: 'Online' as const, channel: 'General Study' };
-  const where =
-    room.mode === 'Online'
-      ? `#${room.channel} on Standalone Discord`
-      : partner.location;
-
-  return (
-    <ModalShell onClose={onClose}>
-      <div className="flex items-start gap-3">
-        <Avatar name={partner.name} size={48} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold text-[#111]">{partner.name}</p>
-          <p className="truncate font-mono text-[11px] text-zinc-400">{partner.handle}</p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#f4f4f5] px-2.5 py-1 text-[11px] font-medium text-[#111]">
-          <Star className="h-3 w-3 fill-[#111] text-[#111]" />
-          {partner.rating.toFixed(1)}
-        </span>
-      </div>
-
-      <div className="mt-5 space-y-3 rounded-2xl bg-[#f6f6f6] p-4">
-        <div className="flex items-start justify-between gap-4">
-          <span className="text-[11px] font-medium text-zinc-500">Belajar apa</span>
-          <span className="text-right text-[13px] font-semibold text-[#111]">{topic}</span>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <span className="text-[11px] font-medium text-zinc-500">Jam</span>
-          <span className="text-right text-[13px] font-medium text-[#111]">
-            {partner.availability}
-          </span>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <span className="text-[11px] font-medium text-zinc-500">Dimana</span>
-          <span className="text-right text-[13px] font-medium text-[#111]">{where}</span>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <span className="text-[11px] font-medium text-zinc-500">Jarak</span>
-          <span className="text-right text-[13px] font-medium text-[#111]">
-            {partner.distanceKm} km away
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-[11px] font-medium text-zinc-500">Mode</span>
-          <span
-            className={cn(
-              'rounded-full px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider',
-              room.mode === 'Online'
-                ? 'bg-[#e8f4ff] text-[#2563eb]'
-                : 'bg-[#eafaf0] text-[#15803d]'
-            )}
-          >
-            {room.mode}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {partner.topics.map((item) => (
-          <span
-            key={item}
-            className={cn(
-              'rounded-full px-2 py-0.5 font-mono text-[10px]',
-              topicMatches(item, topic) ? 'bg-[#111] text-white' : 'bg-zinc-100 text-zinc-600'
-            )}
-          >
-            #{item}
-          </span>
-        ))}
-      </div>
-
-      {room.mode === 'Online' ? (
-        <button
-          type="button"
-          onClick={() => onJoinDiscord(room.channel ?? 'General Study')}
-          className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#5865F2] py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-        >
-          <Mic className="h-4 w-4" />
-          Join voice
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={onClose}
-        className="mt-2 inline-flex w-full items-center justify-center rounded-full border border-zinc-200 py-2.5 text-[12px] font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
-      >
-        Tutup
-      </button>
-    </ModalShell>
-  );
-}
-
 function AiMatchCard({
   match,
   onDetail,
@@ -2232,6 +2000,7 @@ function PartnersView({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search classes by topic, host, or location"
+          aria-label="Cari kelas berdasarkan topik, host, atau lokasi"
           className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-sm text-[#111] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-[#111]/10"
         />
       </div>
@@ -2853,6 +2622,7 @@ function MessagesView({
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={`Message ${active.name.split(' ')[0]}...`}
+              aria-label={`Message ${active.name.split(' ')[0]}`}
               className="h-10 flex-1 rounded-full bg-[#f4f4f5] px-4 text-[12px] outline-none placeholder:text-zinc-400"
             />
             <button
@@ -3038,15 +2808,38 @@ function SettingsView({
 /*                                   Modals                                   */
 /* -------------------------------------------------------------------------- */
 
-function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+function ModalShell({
+  children,
+  onClose,
+  label = 'Dialog',
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+  label?: string;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseRef.current();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
+      aria-label={label}
     >
       <div className="relative max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-white p-6 shadow-2xl">
         <button
+          ref={closeRef}
           type="button"
           onClick={onClose}
           aria-label="Close"
@@ -3057,94 +2850,6 @@ function ModalShell({ children, onClose }: { children: React.ReactNode; onClose:
         {children}
       </div>
     </div>
-  );
-}
-
-function CoursePartnersModal({
-  course,
-  onClose,
-  onSchedule,
-  onBrowseAll,
-}: {
-  course: StudyCourse;
-  onClose: () => void;
-  onSchedule: (partner: StudyPartner, topic: string) => void;
-  onBrowseAll: (topic: string) => void;
-}) {
-  const partners = PARTNERS.filter((partner) =>
-    partner.topics.some((topic) => topicMatches(topic, course.topic))
-  );
-  const grouped = useMemo(() => {
-    const map = new Map<string, StudyPartner[]>();
-    partners.forEach((partner) => {
-      const list = map.get(partner.location) ?? [];
-      list.push(partner);
-      map.set(partner.location, list);
-    });
-    return Array.from(map.entries());
-  }, [partners]);
-
-  return (
-    <ModalShell onClose={onClose}>
-      <div className="flex items-center gap-4 pr-10">
-        <CourseIcon icon={course.icon} size={52} />
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-bold text-[#111]">{course.title}</h2>
-          <p className="text-[11px] text-zinc-400">
-            by {course.author} · {course.duration} · ⭐ {course.rating.toFixed(1)}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-5 rounded-2xl bg-[#f6f6f6] px-4 py-3">
-        <p className="text-[12px] text-zinc-600">
-          <span className="font-semibold text-[#111]">{partners.length} study partners</span> share
-          the topic “{course.topic}”. They appear automatically, grouped by location.
-        </p>
-      </div>
-
-      <div className="mt-5 space-y-5">
-        {grouped.map(([location, list]) => (
-          <section key={location}>
-            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#111]">
-              <MapPin className="h-3.5 w-3.5" />
-              {location}
-              <span className="text-[10px] font-normal text-zinc-400">· {list.length} people</span>
-            </div>
-            <div className="mt-2 space-y-2">
-              {list.map((partner) => (
-                <div
-                  key={partner.id}
-                  className="flex items-center gap-3 rounded-2xl border border-zinc-100 p-3"
-                >
-                  <Avatar name={partner.name} size={38} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-semibold text-[#111]">{partner.name}</p>
-                    <p className="truncate text-[10px] text-zinc-400">{partner.availability}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onSchedule(partner, course.topic)}
-                    className="shrink-0 rounded-full bg-[#111] px-3 py-1.5 text-[10px] font-medium text-white"
-                  >
-                    Schedule
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => onBrowseAll(course.topic)}
-        className="mt-6 inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 hover:text-[#111]"
-      >
-        Browse all partners for {course.topic}
-        <ArrowRight className="h-3.5 w-3.5" />
-      </button>
-    </ModalShell>
   );
 }
 
@@ -3159,7 +2864,7 @@ function ScheduleModal({
 }) {
   const [partnerId, setPartnerId] = useState(target.partner?.id ?? PARTNERS[0].id);
   const [topic, setTopic] = useState(target.topic || PARTNERS[0].topics[0]);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => toLocalISODate());
   const [time, setTime] = useState('19:00');
   const room = target.partner ? PARTNER_ROOM[target.partner.id] : undefined;
   const [mode, setMode] = useState<'Online' | 'Offline'>(room?.mode ?? 'Online');
@@ -3187,7 +2892,7 @@ function ScheduleModal({
   };
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} label="Atur sesi">
       <h2 className="text-lg font-bold text-[#111]">Schedule a study session</h2>
       <p className="mt-1 text-[12px] text-zinc-500">
         Lock a time with your study partner. It will appear in your schedule.
@@ -3320,12 +3025,10 @@ export function StudyDashboard() {
   const [view, setView] = useState<ViewId>('dashboard');
   const [partnerQuery, setPartnerQuery] = useState('');
   const [sessions, setSessions] = useState<StudySession[]>(INITIAL_SESSIONS);
-  const [acceptedIds, setAcceptedIds] = useState<string[]>([]);
   const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [classDetailTarget, setClassDetailTarget] = useState<CommunityClass | null>(null);
   const [reviewTarget, setReviewTarget] = useState<CommunityClass | null>(null);
-  const [selectedCourse, setSelectedCourse] = useState<StudyCourse | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<{ topic: string; partner?: StudyPartner } | null>(
     null
   );
@@ -3344,11 +3047,6 @@ export function StudyDashboard() {
       if (raw) {
         const parsed = JSON.parse(raw) as StudySession[];
         if (Array.isArray(parsed)) setSessions(parsed);
-      }
-      const rawAccepted = localStorage.getItem(ACCEPTED_KEY);
-      if (rawAccepted) {
-        const parsed = JSON.parse(rawAccepted) as string[];
-        if (Array.isArray(parsed)) setAcceptedIds(parsed);
       }
       const rawClasses = localStorage.getItem(CLASSES_KEY);
       if (rawClasses) {
@@ -3393,15 +3091,6 @@ export function StudyDashboard() {
     }
   };
 
-  const persistAccepted = (next: string[]) => {
-    setAcceptedIds(next);
-    try {
-      localStorage.setItem(ACCEPTED_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
   const persistClasses = (next: CommunityClass[]) => {
     setClasses(next);
     try {
@@ -3414,16 +3103,6 @@ export function StudyDashboard() {
   const openDiscord = (channel: string) => {
     window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
     if (channel) showToast(`Opening #${channel} on Discord`);
-  };
-
-  const handleAcceptPartner = (partner: StudyPartner) => {
-    if (acceptedIds.includes(partner.id)) {
-      persistAccepted(acceptedIds.filter((id) => id !== partner.id));
-      showToast(`Left ${partner.name}'s session`);
-      return;
-    }
-    persistAccepted([...acceptedIds, partner.id]);
-    showToast(`Matched with ${partner.name}`);
   };
 
   const handleJoinClass = (cls: CommunityClass) => {
@@ -3482,7 +3161,7 @@ export function StudyDashboard() {
   const handleRestartClass = (cls: CommunityClass) => {
     const next = new Date(`${cls.date}T${cls.time || '00:00'}:00`);
     if (!Number.isNaN(next.getTime())) next.setDate(next.getDate() + 7);
-    const nextDate = Number.isNaN(next.getTime()) ? cls.date : next.toISOString().slice(0, 10);
+    const nextDate = Number.isNaN(next.getTime()) ? cls.date : toLocalISODate(next);
     persistClasses(
       classes.map((item) =>
         item.id === cls.id
@@ -3548,11 +3227,6 @@ export function StudyDashboard() {
   const handleLogout = () => {
     clearSessionUser();
     navigate('/');
-  };
-
-  const beginSchedule = (partner: StudyPartner, topic: string) => {
-    setSelectedCourse(null);
-    setScheduleTarget({ topic, partner });
   };
 
   if (!authChecked || !user) {
@@ -3626,18 +3300,6 @@ export function StudyDashboard() {
         </div>
       </main>
 
-      {selectedCourse ? (
-        <CoursePartnersModal
-          course={selectedCourse}
-          onClose={() => setSelectedCourse(null)}
-          onSchedule={beginSchedule}
-          onBrowseAll={(topic) => {
-            setSelectedCourse(null);
-            openPartners(topic);
-          }}
-        />
-      ) : null}
-
       {scheduleTarget ? (
         <ScheduleModal
           target={scheduleTarget}
@@ -3684,7 +3346,11 @@ export function StudyDashboard() {
       ) : null}
 
       {toast ? (
-        <div className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-[#111] px-4 py-2.5 text-[11px] font-medium text-white shadow-xl">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-[#111] px-4 py-2.5 text-[11px] font-medium text-white shadow-xl"
+        >
           {toast}
         </div>
       ) : null}

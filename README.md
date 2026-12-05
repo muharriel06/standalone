@@ -1,0 +1,136 @@
+# Standalone
+
+Ruang belajar bareng: temukan study partner, jadwalkan sesi mingguan, dan ikut atau buka kelas komunitas lewat voice (Discord) maupun tatap muka.
+
+> *Learning is better together. Find your people. Show up, grow, and keep going.*
+
+Aplikasi berupa **static SPA** tanpa backend. Semua data adalah seed + `localStorage`, cocok untuk prototipe dan validasi arah produk.
+
+## Stack
+
+- Vite 6 + React 19 + TypeScript 5.7
+- react-router-dom 7 (route di-*lazy-load*)
+- Tailwind CSS v4 (`@tailwindcss/postcss`)
+- GSAP + ScrollTrigger + Lenis untuk parallax landing
+- lucide-react untuk ikon
+- Deploy: Vercel (Hobby) dengan rewrite SPA
+
+## Menjalankan
+
+Prasyarat: Node 20+ (disarankan 22+) dan npm.
+
+```bash
+npm install
+npm run dev
+```
+
+Script:
+
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Server development Vite |
+| `npm run build` | Typecheck (`tsc --noEmit`) + build produksi |
+| `npm run preview` | Preview hasil build |
+| `npm run lint` | Typecheck saja |
+
+Tidak ada test runner. Verifikasi visual dilakukan manual lewat `dev`/`preview`.
+
+## Route
+
+| Path | Halaman |
+| --- | --- |
+| `/` | Landing (parallax hero, lima fondasi, CTA) |
+| `/login` | Login, registrasi lokal, dan quick demo |
+| `/app` | Dashboard (partners, courses, planner, messages, settings) |
+| `*` | Redirect ke `/` |
+
+## Fitur
+
+- **Landing** dengan hero parallax, brand Standalone, dan lima fondasi (Learn, Match, Schedule, Connect, Grow).
+- **Auth lokal** dengan profil, gender, dan gaya belajar; mode demo memakai `DEFAULT_USER` ("Muhe").
+- **Dashboard** dengan hero carousel (greeting, AI co-pilot, Discord, top-rated class, host class), statistik, chart jam belajar, kursus aktif, kelas mendatang, jam & cuaca demo.
+- **Study partners** dengan pencarian topik/host/lokasi dan **AI matchmaking** rule-based: ranking kelas, alasan kompatibilitas, reminder sesi, dan saran topik.
+- **Courses** untuk kelas yang diikuti dan katalog kelas komunitas.
+- **Planner** untuk sesi upcoming/completed.
+- **Messages** yang hanya berisi peserta dari kelas yang sudah di-join; tanpa kelas = empty state.
+- **Community classes**: buka kelas (topik bebas), join sebelum cutoff, weekly membership, decline, restart minggu, detail, review & rating.
+- **Settings**: nama, username, bio, avatar, dan gaya belajar.
+
+## Aturan bisnis
+
+- Topik kelas = free text.
+- Buka kelas minimal 24 jam sebelum mulai (`CLASS_JOIN_CUTOFF_HOURS = 24`).
+- Enrollment ditutup 24 jam sebelum kelas mulai.
+- Voice dibuka saat/setelah jam mulai; kelas selesai 2 jam setelah mulai (`CLASS_DURATION_HOURS = 2`).
+- Siklus mingguan 7 hari dari `cycleStartedAt`; weekly member dari `weeklyMembers` (fallback `participants`).
+- Kuota 2–50 kursi; join ditolak saat penuh.
+- Decline menghapus user dari peserta dan weekly member.
+- Review hanya setelah kelas selesai; review user yang sama menggantikan yang lama.
+
+## AI co-pilot
+
+Ruang lingkup AI dibatasi pada **reminder**, **saran**, dan **kompatibilitas** — bukan chatbot/autopilot.
+
+- `rankClasses`, `recommendClasses`, `nextReminder`, `suggestTopics` untuk matchmaking.
+- `suggestClassDraft` untuk draf kelas di modal buka kelas.
+- `suggestDashboardAction` untuk saran aksi di hero dashboard.
+- Semua deterministik dan lokal (tanpa API/API key), di `src/lib/ai-agent.ts`.
+
+## Data & persistensi
+
+Kunci `localStorage`:
+
+- `standalone_session_v1` — sesi user.
+- `study_sessions_v1` — sesi belajar.
+- `study_classes_v1` — kelas komunitas (review + weekly membership).
+
+Reset data: hapus ketiga kunci tersebut dari DevTools.
+
+## Struktur source
+
+```text
+src/
+├── App.tsx                      # routes
+├── main.tsx
+├── index.css
+├── components/
+│   ├── standalone-site.tsx      # landing
+│   ├── standalone-logo.tsx      # brand
+│   ├── avatar-illustration.tsx  # avatar Micah (peta nama + pool deterministik)
+│   ├── study-dashboard.tsx      # seluruh UI dashboard
+│   └── ui/parallax-scrolling.tsx
+├── data/
+│   ├── study-seed.ts            # courses, partners, sessions, classes, discord
+│   └── standalone-seed.ts       # FIVE_FOUNDATIONS
+├── lib/
+│   ├── ai-agent.ts              # saran AI rule-based
+│   ├── auth-session.ts          # sesi + gender + gaya belajar
+│   ├── date.ts                  # helper tanggal lokal
+│   └── utils.ts
+└── pages/login.tsx
+
+public/
+├── avatars/                     # 9 avatar seed + pool 40 (Micah, CC BY 4.0)
+├── logo-mark.png
+└── logo-full.png
+```
+
+## Avatar
+
+Ilustrasi memakai *Avatar Illustration System* karya **Micah Lanier** (via DiceBear `micah`), lisensi **CC BY 4.0**. Setiap SVG menyimpan metadata atribusi. Aset di-*generate* sekali ke `public/avatars/` — tidak ada panggilan API saat runtime.
+
+## Deployment
+
+`vercel.json` mengarahkan semua path ke `index.html` agar SPA route tetap bekerja. Build command `npm run build`, output `dist/`.
+
+## Audit 2.6
+
+- Dead code dan file legacy dihapus (tipe/seed journaling, alur accept partner, modal partner directory, logo lockup, `StudyPartner.bio`, `components.json`).
+- Bug tanggal UTC diperbaiki lewat `src/lib/date.ts` (`toLocalISODate`).
+- A11y: modal berlabel + Escape + fokus awal, toast live region, `aria-label` input/select, status notifikasi, carousel pause + `prefers-reduced-motion`.
+- SEO: `lang="id"`, Open Graph, Twitter Card, JSON-LD, preload logo, `fetchPriority` LCP.
+- Gambar: `loading="lazy"`, `decoding="async"`, dimensi eksplisit.
+- `noUnusedLocals` diaktifkan.
+- Hasil: CSS 67,75 kB → **54,37 kB** (gzip 9,75 kB); chunk dashboard 104,98 kB → **102,82 kB** (gzip 24,66 kB). Build + lint hijau.
+
+Detail lengkap ada di [`PRD-Standalone.md`](./PRD-Standalone.md).

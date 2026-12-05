@@ -3,7 +3,7 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 2.5\
+**Versi:** 2.6\
 **Update terakhir:** 2026-12-05\
 **Status:** Living document\
 **Deployment:** Static SPA di Vercel (Hobby)
@@ -16,6 +16,12 @@
 
 ## 0. Changelog Arah Produk
 
+- **2.6 — 2026-12-05**
+  - **Audit & optimisasi menyeluruh.** Dead code dan file legacy dihapus: tipe/seed journaling lama, alur accept partner yang tak terpakai, modal partner directory, logo lockup, ikon/tipe yang tidak dipakai, konfigurasi shadcn stale, aset referensi `bambang`, token CSS dan `.standalone-mark` yang tak terpakai, serta data `StudyPartner.bio` yang tidak pernah dirender.
+  - **Perbaikan bug tanggal lokal.** Ditambahkan `src/lib/date.ts` (`toLocalISODate`) dan mengganti semua `toISOString().slice(0, 10)` agar tanggal kelas tidak mundur satu hari di zona waktu UTC+7 sebelum pukul 07.00.
+  - **Aksesibilitas:** modal punya label, fokus awal, dan tutup via Escape; toast diumumkan (`role="status"`); input pencarian/pesan dan select periode punya `aria-label`; tombol notifikasi punya `aria-expanded`/`aria-controls`; carousel berhenti saat hover/fokus dan menghormati `prefers-reduced-motion`, plus `aria-current`.
+  - **Performance & SEO:** `lang="id"`, meta Open Graph/Twitter/JSON-LD, preload logo, `fetchPriority` untuk logo LCP, avatar `loading="lazy"` + `decoding="async"` + dimensi eksplisit, CSS turun dari 67,75 kB ke 54,37 kB dan chunk dashboard dari 104,98 kB ke 102,82 kB.
+  - **Guardrail:** `noUnusedLocals` diaktifkan di `tsconfig.json`; `README.md` dibuat sebagai dokumentasi repo.
 - **2.5 — 2026-12-05**
   - **Avatar dibuat berbeda per pengguna, tetap dalam style `bambang.svg`.** Memakai varian resmi *Avatar Illustration System* / DiceBear `micah` (sumber yang sama dengan `bambang.svg`), sehingga wajah, gaya rambut, warna kulit, pakaian, dan aksesori berbeda tiap orang tanpa keluar dari gaya ilustrasi awal.
   - 9 pengguna seed punya file avatar khusus; nama lain dipetakan deterministik ke pool 40 avatar. Semua permukaan (profil, greeting, partner, pesan, detail kelas, avatar bulat anggota kelas) ikut.
@@ -77,7 +83,7 @@ konsistensi, tidak ada jadwal tetap, dan tidak ada ruang komunitas untuk berlati
 - Landing page dengan parallax hero, brand, lima fondasi, dan CTA login.
 - Login/registrasi lokal + mode demo cepat.
 - Dashboard: hero carousel, statistik, chart jam belajar, kursus aktif, kelas mendatang, widget jam & cuaca, kartu buka kelas.
-- Study partners: pencarian topik, kartu partner, accept/match, jadwalkan sesi, join voice.
+- Study partners: pencarian topik, AI matchmaking, kartu kelas komunitas, join/accept kelas, jadwalkan sesi, join voice.
 - Courses: daftar kelas yang diikuti dan katalog kelas komunitas.
 - Schedule/Planner: sesi belajar dikelompokkan (upcoming & completed).
 - Messages: kontak partner dan percakapan demo.
@@ -114,7 +120,7 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 ## 4. Alur Utama
 
 1. **Onboarding:** Landing → Login/Registrasi (atau demo) → `/app`.
-2. **Cari partner:** Dashboard/Partners → cari topik → Accept → jadwalkan sesi → join Discord atau sepakati lokasi offline.
+2. **Cari partner:** Dashboard/Partners → cari topik → lihat detail kelas → join/accept kelas atau jadwalkan sesi → join Discord atau sepakati lokasi offline.
 3. **Buka kelas:** Kartu "Buka kelas" → isi **topik bebas**, tanggal, jam, mode, channel/lokasi, kuota, catatan → kelas dibuat.
 4. **Ikut kelas:** Peserta join sebelum cutoff 24 jam → masuk `weeklyMembers` → voice dibuka saat kelas mulai → setelah 2 jam dianggap selesai → review.
 5. **Decline / istirahat:** Peserta keluar kelas (dihapus dari peserta & weekly member) atau host membuka minggu baru.
@@ -150,10 +156,10 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 
 ### 5.4 Study Partners
 
-- Pencarian berdasarkan topik.
+- Pencarian berdasarkan topik, host, atau lokasi.
 - **AI matchmaking:** panel saran di atas hasil — memahami intent (topik, online/offline, pagi/siang/sore/malam), memakai **gaya belajar** profil untuk skor kompatibilitas, memberi ranking kelas + alasan, menampilkan **reminder** sesi terdekat, dan menyarankan topik yang belum punya kelas.
-- Kartu partner: topik, lokasi, jarak, rating, availability, bio.
-- Accept/match partner.
+- Hasil berupa kartu kelas komunitas (host, topik, waktu, mode, sisa kursi, rating) yang dikelompokkan per lokasi/channel.
+- Join/accept kelas, lihat detail, decline.
 - Jadwalkan sesi (modal), lalu join voice room atau sesi offline.
 - Partner tanpa voice diarahkan ke Discord.
 
@@ -250,7 +256,6 @@ saat runtime.
 
 - `standalone_session_v1` — sesi user.
 - `study_sessions_v1` — sesi belajar.
-- `study_accepted_v1` — partner yang di-accept.
 - `study_classes_v1` — kelas komunitas (termasuk review & weekly membership).
 
 ### Struktur source
@@ -266,13 +271,13 @@ src/
 │   └── ui/parallax-scrolling.tsx
 ├── data/
 │   ├── study-seed.ts            # courses, partners, sessions, classes, discord
-│   └── standalone-seed.ts       # FIVE_FOUNDATIONS (landing); data journaling legacy
+│   └── standalone-seed.ts       # FIVE_FOUNDATIONS (landing)
 ├── lib/
 │   ├── ai-agent.ts              # saran AI rule-based (matchmaking, draf kelas, dashboard)
 │   ├── auth-session.ts          # session + gender + gaya belajar
+│   ├── date.ts                  # helper tanggal lokal (hindari bug UTC)
 │   └── utils.ts
-├── pages/login.tsx
-└── types/standalone.ts          # tipe journaling legacy
+└── pages/login.tsx
 
 public/
 ├── avatars/                     # 9 avatar seed + pool 40 (Micah, CC BY 4.0)
@@ -285,7 +290,7 @@ public/
 ## 8. Data Model (ringkas)
 
 - `StudyCourse`: id, title, author, topic, icon, duration, rating, students, progress?
-- `StudyPartner`: id, name, handle, location, topics[], availability, rating, distanceKm, bio.
+- `StudyPartner`: id, name, handle, location, topics[], availability, rating, distanceKm.
 - `StudySession`: id, topic, partnerId, partnerName, date, time, mode, location.
 - `CommunityClass`: id, topic, hostId, hostName, hostHandle, date, time, mode, channel?, location?, seats, participants[], note?, reviews?, cycleStartedAt?, weeklyMembers?.
 - `ClassReview`: userName, rating, comment?.
@@ -297,14 +302,14 @@ Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 
 ## 9. Non-Functional Requirements
 
-- **Build:** `npm run build` (`tsc --noEmit && vite build`) harus hijau.
+- **Build & lint:** `npm run build` (`tsc --noEmit && vite build`) dan `npm run lint` harus hijau.
 - **Responsive:** mobile, tablet, desktop (dashboard dua kolom di `xl`).
-- **Aksesibilitas:** target WCAG 2.2 AA untuk elemen interaktif.
-- **Performance:** route di-*lazy-load*; animasi landing dibatasi.
-- **Reliability:** data lokal; reset dengan menghapus localStorage.
-- **Maintainability:** komponen & tipe terorganisasi; ikuti pola yang ada.
-- **Bahasa:** landing & label navigasi English; beberapa aksi/modal masih
-  Indonesian. Selaraskan saat bagian tersebut disentuh.
+- **Aksesibilitas:** target WCAG 2.2 AA. Modal punya `aria-label`, fokus awal, dan Escape; toast `role="status"`; input/select punya label; notifikasi punya `aria-expanded`/`aria-controls`; carousel pause saat hover/fokus dan menghormati `prefers-reduced-motion`.
+- **Performance:** route di-*lazy-load*; chunk vendor dipisah; gambar diberi dimensi + `loading`/`decoding`; total CSS 54,37 kB (gzip 9,75 kB).
+- **SEO:** `lang="id"`, title/description, Open Graph, Twitter Card, JSON-LD, favicon/apple-touch-icon, preload logo LCP.
+- **Reliability:** data lokal; reset dengan menghapus localStorage. Tanggal memakai helper lokal agar tidak bergeser di zona waktu UTC+.
+- **Maintainability:** `noUnusedLocals` aktif; tidak ada file/export legacy; ikuti pola yang ada.
+- **Bahasa:** landing & label navigasi English; aksi/modal memakai Indonesian. Selaraskan saat bagian disentuh.
 
 ---
 
@@ -363,3 +368,46 @@ Lima fondasi Standalone:
 
 > Standalone bukan soal belajar sendirian lebih cepat, tapi tentang siapa yang
 > menemani perjalanan belajarmu tetap konsisten.
+
+---
+
+## 13. Audit & Optimisasi (2.6)
+
+Audit read-only dilakukan pada seluruh repo (source, aset, dependensi, konfigurasi), lalu perbaikan diterapkan dan diverifikasi dengan build + smoke test.
+
+### Yang dihapus (dead code / legacy)
+
+| Item | Lokasi | Alasan |
+| --- | --- | --- |
+| Tipe & seed journaling | `src/types/standalone.ts`, isi legacy `src/data/standalone-seed.ts` | Sisa arah produk lama; hanya `FIVE_FOUNDATIONS` yang dipakai |
+| Alur accept partner | `ACCEPTED_KEY`, `acceptedIds`, `persistAccepted`, `handleAcceptPartner` | Fitur tidak punya UI aktif; data tidak pernah tampil |
+| Modal partner directory | `PartnerCard`, `PartnerDetailModal`, `CoursePartnersModal`, `topicMatches`, `partnerRoomMembers` | Tidak dirender; duplikasi kartu kelas |
+| Logo & ikon lama | `StandaloneLogoIcon`, `StandaloneLogoLockup`, `bambang-6nK-Et7m.svg` | Tidak diimpor |
+| Data tak terpakai | `LEARNING_STATS`, `parseSearchIntent`, `StudyPartner.bio` | Tidak dikonsumsi UI |
+| Konfigurasi stale | `components.json` | Scaffold shadcn; tak ada komponen shadcn |
+| CSS mati | token `:root` berlebih, `.standalone-mark` + media query | Tak direferensikan |
+
+### Yang diperbaiki
+
+- **Tanggal lokal:** `toISOString().slice(0,10)` diganti `toLocalISODate()` di dashboard dan AI agent.
+- **A11y:** `ModalShell` (label, fokus awal, Escape), toast live region, `aria-label` input/select, status notifikasi, carousel pause + `aria-current`, `lang="id"`, hapus `class="dark"` yang tidak berpengaruh.
+- **SEO:** Open Graph + Twitter Card lengkap, JSON-LD `WebSite`, `theme-color`, `robots`, apple-touch-icon, preload logo.
+- **Gambar:** `fetchPriority` logo LCP; avatar/dashboard `loading="lazy"`, `decoding="async"`, `width`/`height` eksplisit.
+- **Guardrail:** `noUnusedLocals: true` di `tsconfig.json`.
+
+### Hasil build
+
+| Metrik | Sebelum | Sesudah |
+| --- | --- | --- |
+| CSS | 67,75 kB | 54,37 kB (gzip 9,75 kB) |
+| Chunk dashboard | 104,98 kB | 102,82 kB (gzip 24,66 kB) |
+| Modul | 1623 | 1623 |
+| Build/lint | hijau | hijau |
+
+Smoke test `npm run preview`: `/`, `/login`, `/app`, dan `/avatars/avatar-muhe.svg` merespons `200`.
+
+### Catatan lanjutan
+
+- `@studio-freight/lenis` sudah deprecated (pengganti: `lenis`). Dipertahankan agar migrasi tidak menambah risiko; jadwalkan upgrade terpisah.
+- Belum ada backend/API; semua data tetap seed + localStorage.
+- Panduan setup, struktur, dan deployment ada di `README.md`.

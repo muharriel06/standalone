@@ -21,7 +21,6 @@ export interface StudyPartner {
   availability: string;
   rating: number;
   distanceKm: number;
-  bio: string;
 }
 
 export interface StudySession {
@@ -34,8 +33,6 @@ export interface StudySession {
   mode: 'Online' | 'Offline';
   location: string;
 }
-
-export const LEARNING_STATS = { completed: 11, inProgress: 4 };
 
 export const CURRENT_COURSES: StudyCourse[] = [
   {
@@ -83,6 +80,7 @@ export const COURSES: StudyCourse[] = [
     duration: '6h 30min',
     rating: 4.9,
     students: 5120,
+    progress: 72,
   },
   {
     id: 'analog-photography',
@@ -93,6 +91,7 @@ export const COURSES: StudyCourse[] = [
     duration: '3h 15min',
     rating: 4.7,
     students: 1870,
+    progress: 48,
   },
   {
     id: 'master-instagram',
@@ -103,6 +102,7 @@ export const COURSES: StudyCourse[] = [
     duration: '7h 40min',
     rating: 4.6,
     students: 3410,
+    progress: 33,
   },
   {
     id: 'basics-of-drawing',
@@ -113,6 +113,7 @@ export const COURSES: StudyCourse[] = [
     duration: '1h 30min',
     rating: 4.8,
     students: 2260,
+    progress: 61,
   },
   {
     id: 'photoshop-essence',
@@ -123,6 +124,7 @@ export const COURSES: StudyCourse[] = [
     duration: '5h 35min',
     rating: 4.7,
     students: 2980,
+    progress: 25,
   },
 ];
 
@@ -136,7 +138,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Mon–Wed · 18.00–21.00',
     rating: 4.9,
     distanceKm: 2.4,
-    bio: 'Product design student who loves building design systems in Figma.',
   },
   {
     id: 'rizky-aditya',
@@ -147,7 +148,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Tue & Thu · 19.00–22.00',
     rating: 4.8,
     distanceKm: 3.1,
-    bio: 'Film photographer and retoucher. Always up for a photo walk study session.',
   },
   {
     id: 'clara-wijaya',
@@ -158,7 +158,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Weekend · 09.00–12.00',
     rating: 4.7,
     distanceKm: 1.8,
-    bio: 'Social media strategist learning product design on the side.',
   },
   {
     id: 'bagas-pratama',
@@ -169,7 +168,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Wed & Fri · 17.00–20.00',
     rating: 4.9,
     distanceKm: 4.2,
-    bio: 'Language exchange enthusiast preparing for DELE B2.',
   },
   {
     id: 'nadia-salsabila',
@@ -180,7 +178,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Daily · 20.00–22.00',
     rating: 4.6,
     distanceKm: 5.5,
-    bio: 'Learning Spanish for a semester abroad, shoots 35mm on weekends.',
   },
   {
     id: 'kevin-tan',
@@ -191,7 +188,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Mon & Thu · 18.30–21.30',
     rating: 4.8,
     distanceKm: 6.3,
-    bio: 'Illustrator who teaches and learns digital painting every week.',
   },
   {
     id: 'sinta-maharani',
@@ -202,7 +198,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Tue & Sat · 10.00–13.00',
     rating: 4.7,
     distanceKm: 2.9,
-    bio: 'Content creator documenting a daily sketching challenge.',
   },
   {
     id: 'dimas-saputra',
@@ -213,7 +208,6 @@ export const PARTNERS: StudyPartner[] = [
     availability: 'Thu–Sat · 19.00–22.00',
     rating: 4.8,
     distanceKm: 1.2,
-    bio: 'UI designer and amateur photographer looking for accountability buddies.',
   },
 ];
 
