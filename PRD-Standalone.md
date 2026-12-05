@@ -1,0 +1,365 @@
+# STANDALONE
+
+## Product Requirements Document (PRD)
+
+**Ruang belajar bareng: study partner + kelas komunitas mingguan**\
+**Versi:** 2.5\
+**Update terakhir:** 2026-12-05\
+**Status:** Living document\
+**Deployment:** Static SPA di Vercel (Hobby)
+
+> **Aturan dokumen hidup:** Setiap kali kita mengubah arah, tujuan, ruang lingkup,
+> aturan bisnis, atau alur utama produk, PRD ini WAJIB langsung diperbarui pada
+> sesi yang sama. Jangan menunda sampai sesi berikutnya.
+
+---
+
+## 0. Changelog Arah Produk
+
+- **2.5 — 2026-12-05**
+  - **Avatar dibuat berbeda per pengguna, tetap dalam style `bambang.svg`.** Memakai varian resmi *Avatar Illustration System* / DiceBear `micah` (sumber yang sama dengan `bambang.svg`), sehingga wajah, gaya rambut, warna kulit, pakaian, dan aksesori berbeda tiap orang tanpa keluar dari gaya ilustrasi awal.
+  - 9 pengguna seed punya file avatar khusus; nama lain dipetakan deterministik ke pool 40 avatar. Semua permukaan (profil, greeting, partner, pesan, detail kelas, avatar bulat anggota kelas) ikut.
+  - Aset disimpan lokal di `public/avatars/` (SVG, latar transparan + backdrop pastel), lisensi CC BY 4.0 dengan metadata di tiap file. Tidak ada dependensi runtime/API.
+- **2.4 — 2026-12-05**
+  - **Avatar diseragamkan memakai ilustrasi `bambang.svg`** untuk semua pengguna dan semua permukaan: profil, greeting dashboard, kartu partner, pesan, detail kelas, dan avatar bulat kecil pada daftar anggota kelas (`AvatarStack`). Pilihan gender tetap disimpan tetapi tidak lagi mengubah ilustrasi.
+- **2.3 — 2026-12-05**
+  - **Ruang lingkup AI Standalone dipersempit:** hanya untuk **reminder**, **saran**, dan **kompatibilitas** — mengumpulkan info partner + kepribadian/gaya belajar pengguna agar cocok belajar bareng. Bukan chatbot atau autopilot.
+  - Preferensi **gaya belajar** (Terstruktur, Santai, Pagi, Malam, Fokus dalam, Suka diskusi) disimpan di profil dan dipakai AI untuk ranking.
+  - Panel saran AI dibuat **netral** mengikuti style lama (kartu putih, border tipis, aksen hitam/zinc), bukan ungu/indigo.
+- **2.2 — 2026-12-05**
+  - **AI agent co-pilot (rule-based, tanpa backend).** Fitur bawaan Standalone yang memberi saran cerdas deterministik: matchmaking kelas di Study Partners, draf kelas otomatis di modal Buka kelas, dan slide "AI co-pilot" di hero dashboard. Abstraksi provider di `src/lib/ai-agent.ts`, siap ditingkatkan ke LLM lewat proxy server di fase berikutnya.
+- **2.1 — 2026-12-05**
+  - **Messages/inbox hanya berisi teman dari kelas yang sudah di-accept.** Jika pengguna belum accept satu kelas pun, inbox kosong (empty state), bukan menampilkan semua partner.
+- **2.0 — 2026-12-05**
+  - Pivot resmi dari *personal journaling/publishing* ke **study partner + kelas komunitas mingguan**.
+  - Landing: label **"The Standalone Way"**, ikon topi wisuda diganti logo Standalone (`/logo-mark.png`), copy paragraf ke English.
+  - Semua halaman dashboard memakai pola header seragam: kicker + judul + deskripsi singkat.
+  - Hero dashboard memakai glassmorphism gradient slide (greeting, Discord, top-rated class, host class).
+  - Avatar diganti model kartun (cowok/cewek) dengan pilihan gender saat register dan di Settings.
+  - **Buka kelas: topik kini free text** (tulis sendiri), tidak lagi memilih dari daftar.
+- **1.x — arsip** — arah lama sebagai platform journaling & creative publishing (Next.js + Supabase). **Superseded**, tidak lagi menjadi acuan.
+
+---
+
+## 1. Ringkasan Produk
+
+**Standalone** adalah ruang untuk belajar bareng. Pengguna menemukan study partner
+sesuai topik dan waktu, menjadwalkan sesi rutin, lalu ikut atau membuka kelas
+komunitas mingguan yang berjalan lewat voice (Discord) atau tatap muka.
+
+> *Learning is better together. Find your people. Show up, grow, and keep going.*
+
+### Masalah
+
+Belajar sendiri mudah kehilangan momentum. Tidak ada partner yang menagih
+konsistensi, tidak ada jadwal tetap, dan tidak ada ruang komunitas untuk berlatih.
+
+### Tujuan
+
+1. Menemukan study partner yang cocok berdasarkan topik, lokasi, dan waktu.
+2. Menjaga konsistensi lewat sesi belajar mingguan.
+3. Menyediakan kelas komunitas dengan host dan voice room.
+4. Membangun reputasi lewat rating dan review kelas.
+5. Melacak progres belajar dari waktu ke waktu.
+
+### Bukan produk ini (saat ini)
+
+- Bukan platform kursus berbayar/marketplace.
+- Bukan aplikasi journaling atau publikasi tulisan (arah lama sudah diganti).
+- Belum ada backend, database, atau realtime sungguhan (masih localStorage).
+
+---
+
+## 2. Ruang Lingkup MVP
+
+### Fitur inti (sudah ada di aplikasi)
+
+- Landing page dengan parallax hero, brand, lima fondasi, dan CTA login.
+- Login/registrasi lokal + mode demo cepat.
+- Dashboard: hero carousel, statistik, chart jam belajar, kursus aktif, kelas mendatang, widget jam & cuaca, kartu buka kelas.
+- Study partners: pencarian topik, kartu partner, accept/match, jadwalkan sesi, join voice.
+- Courses: daftar kelas yang diikuti dan katalog kelas komunitas.
+- Schedule/Planner: sesi belajar dikelompokkan (upcoming & completed).
+- Messages: kontak partner dan percakapan demo.
+- Settings: profil (nama, username, bio, karakter avatar/gender, gaya belajar).
+- Community classes: buka kelas, join, weekly membership, detail, decline, restart minggu, review.
+- Review & rating kelas setelah selesai.
+- AI co-pilot (rule-based): AI matchmaking, AI class drafter, dan saran aksi di hero dashboard.
+
+### Di luar MVP
+
+- Backend, database, dan autentikasi sungguhan.
+- Chat realtime dan notifikasi.
+- Voice/video di dalam aplikasi (sementara memakai Discord).
+- Pembayaran/premium dan billing.
+- Admin & moderasi.
+- Aplikasi mobile native.
+- Multi-bahasa penuh.
+
+---
+
+## 3. Peran Pengguna
+
+| Role | Hak akses utama |
+| --- | --- |
+| Guest | Melihat landing, login/registrasi |
+| User | Semua fitur dashboard: cari partner, jadwalkan sesi, join kelas, review, set profil |
+| Host | User yang membuka kelas komunitas; menjadi peserta pertama & pemilik siklus mingguan |
+| Admin (future) | Moderasi dan pengelolaan platform — belum diimplementasikan |
+
+Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostName` kelas.
+
+---
+
+## 4. Alur Utama
+
+1. **Onboarding:** Landing → Login/Registrasi (atau demo) → `/app`.
+2. **Cari partner:** Dashboard/Partners → cari topik → Accept → jadwalkan sesi → join Discord atau sepakati lokasi offline.
+3. **Buka kelas:** Kartu "Buka kelas" → isi **topik bebas**, tanggal, jam, mode, channel/lokasi, kuota, catatan → kelas dibuat.
+4. **Ikut kelas:** Peserta join sebelum cutoff 24 jam → masuk `weeklyMembers` → voice dibuka saat kelas mulai → setelah 2 jam dianggap selesai → review.
+5. **Decline / istirahat:** Peserta keluar kelas (dihapus dari peserta & weekly member) atau host membuka minggu baru.
+6. **Navigasi dashboard:** carousel hero berganti otomatis tiap 5 detik.
+
+---
+
+## 5. Modul & Kebutuhan Fungsional
+
+### 5.1 Landing (`/`)
+
+- Hero parallax + brand logo.
+- Blok **"The Standalone Way"** (English) + kutipan.
+- Lima fondasi: Learn, Match, Schedule, Connect, Grow.
+- CTA login/workspace.
+- Footer brand.
+
+### 5.2 Authentication & Session (`/login`)
+
+- Login/registrasi lokal (nama, username/handle, email, password, gender).
+- Mode register menyertakan pilihan **Cowok/Cewek** dan pratinjau avatar ilustrasi Micah yang berbeda per nama pengguna.
+- "Quick demo" memakai `DEFAULT_USER` (Muhe).
+- Sesi disimpan di localStorage (`standalone_session_v1`). Belum ada verifikasi server.
+
+### 5.3 Dashboard
+
+- Greeting personal + tanggal + avatar ilustrasi Micah milik pengguna.
+- Hero auto-carousel: greeting → **AI co-pilot** (saran aksi kontekstual) → Discord ad → top-rated class bulan ini → host-class ad.
+- Statistik belajar & chart jam belajar (weekly/monthly).
+- Kursus aktif dengan progress.
+- Kelas mendatang + tombol buka kelas.
+- Widget jam dan cuaca (data demo statis).
+
+### 5.4 Study Partners
+
+- Pencarian berdasarkan topik.
+- **AI matchmaking:** panel saran di atas hasil — memahami intent (topik, online/offline, pagi/siang/sore/malam), memakai **gaya belajar** profil untuk skor kompatibilitas, memberi ranking kelas + alasan, menampilkan **reminder** sesi terdekat, dan menyarankan topik yang belum punya kelas.
+- Kartu partner: topik, lokasi, jarak, rating, availability, bio.
+- Accept/match partner.
+- Jadwalkan sesi (modal), lalu join voice room atau sesi offline.
+- Partner tanpa voice diarahkan ke Discord.
+
+### 5.5 Courses
+
+- Daftar kelas yang diikuti user.
+- Katalog kelas komunitas dengan filter/pencarian topik, host, atau lokasi.
+- Detail kelas, join/decline, review setelah selesai.
+
+### 5.6 Schedule / Planner
+
+- Daftar sesi upcoming dan completed.
+- Hapus sesi.
+- Header acuan pola seragam: kicker "Planner" + judul + deskripsi singkat.
+
+### 5.7 Messages
+
+- Daftar kontak **hanya peserta dari kelas yang sudah di-accept** (user ada di `participants` kelas). Tanpa kelas yang di-accept, inbox menampilkan empty state.
+- Partner tanpa data publik tetap tampil dengan nama + handle yang diturunkan dari nama.
+- Thread percakapan demo + kirim pesan lokal.
+- Header seragam: kicker "Inbox" + judul + deskripsi.
+
+### 5.8 Community Classes (inti)
+
+- **Buka kelas** dengan topik **free text** (tanpa pilihan), plus tanggal, jam, mode, channel Discord/lokasi, kuota, catatan.
+- Join kelas selama masih open dan kuota tersedia.
+- Weekly membership (siklus 7 hari).
+- Detail kelas, decline, restart minggu baru.
+- Voice room hanya dibuka saat/setelah jam mulai.
+- Review & rating setelah kelas selesai (satu review per user, bisa diperbarui).
+
+### 5.9 Settings
+
+- Lihat/ubah nama, username, bio, karakter avatar (Cowok/Cewek; pratinjau avatar Micah berbeda per nama), dan **gaya belajar**.
+- Gaya belajar: Terstruktur, Santai, Pagi, Malam, Fokus dalam, Suka diskusi (multi-pilih).
+- Simpan ke sesi & localStorage.
+- Header seragam dengan deskripsi singkat.
+
+### 5.10 AI Agent (rule-based co-pilot)
+
+**Tujuan AI Standalone dibatasi pada tiga hal:**
+1. **Reminder** — mengingatkan sesi/kelas terdekat yang diikuti pengguna.
+2. **Saran** — merekomendasikan kelas/partner dan aksi berikutnya.
+3. **Kompatibilitas** — mengumpulkan info partner + **kepribadian/gaya belajar** pengguna agar cocok belajar bareng.
+
+- **AI matchmaking** (`PartnersView`): `rankClasses` memberi skor kelas berdasarkan topik, mode (online/offline), waktu, dan kecocokan gaya belajar; `recommendClasses` menampilkan partner paling cocok saat pencarian kosong; `nextReminder` menampilkan reminder sesi terdekat. `suggestTopics` mengusulkan topik yang belum terwakili.
+- **Saran kelas** (`OpenClassModal`): tombol *Suggest* mengisi topik, catatan, tanggal (±2 hari), jam 19:00, mode Online, channel, dan kuota; menampilkan alasan. Ini tetap berupa saran, bukan pembuatan otomatis.
+- **AI co-pilot slide** (`DashboardView`): `suggestDashboardAction` memilih prioritas aksi — review kelas selesai → siapkan kelas mendatang → cari partner/kelas terbuka → buka kelas.
+- **Style:** panel AI netral mengikuti bahasa desain lama (kartu putih, border tipis `black/[0.06]`, aksen hitam/zinc, chip abu). Tidak memakai warna ungu/indigo.
+- Semua saran **deterministik dan lokal** (tanpa API); agent hanya menyarankan, pengguna tetap memutuskan. Abstraksi di `src/lib/ai-agent.ts` agar bisa diganti provider LLM (via proxy server) tanpa mengubah UI.
+
+---
+
+## 6. Aturan Bisnis
+
+- **Topik kelas = free text.** Pengguna menulis topik sendiri; tidak ada daftar pilihan.
+- **Minimal buka kelas:** ≥ 24 jam sebelum jam mulai (`CLASS_JOIN_CUTOFF_HOURS = 24`).
+- **Enrollment ditutup:** 24 jam sebelum kelas mulai.
+- **Voice dibuka:** saat atau setelah jam mulai.
+- **Kelas selesai:** 2 jam setelah jam mulai (`CLASS_DURATION_HOURS = 2`).
+- **Siklus mingguan:** 7 hari dari `cycleStartedAt` (fallback jam mulai kelas); ≥ 7 hari dianggap satu minggu selesai.
+- **Weekly member:** dari `weeklyMembers` (fallback `participants`).
+- **Kuota:** dibatasi 2–50 saat pembuatan; join ditolak jika penuh.
+- **Decline:** menghapus user dari `participants` dan `weeklyMembers`.
+- **Inbox:** kontak hanya muncul dari peserta kelas yang sudah di-accept; belum accept kelas = inbox kosong.
+- **Restart minggu:** tanggal +7 hari, peserta direset ke host, `weeklyMembers` dikosongkan, `cycleStartedAt` direset.
+- **Review:** setelah kelas selesai; review user yang sama menggantikan review lama.
+- **AI agent:** saran bersifat *advisory* — tidak pernah mengubah data otomatis. Ruang lingkup hanya reminder, saran, dan kompatibilitas (partner + gaya belajar). Tidak ada panggilan jaringan; tidak ada API key di client. Jika nanti memakai LLM, panggilan wajib lewat proxy server.
+- **Gaya belajar:** opsional, multi-pilih, disimpan di profil (`learningStyles`); dipakai untuk skor kompatibilitas, tidak membatasi akses fitur.
+
+---
+
+## 7. Arsitektur Teknologi
+
+| Bagian | Teknologi | Tanggung jawab |
+| --- | --- | --- |
+| Frontend | Vite 6 + React 19 + TypeScript 5.7 | SPA |
+| Routing | react-router-dom 7 | `/`, `/login`, `/app` |
+| Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | UI |
+| Ikon | lucide-react 0.475 | Ikon UI |
+| Animasi landing | GSAP + ScrollTrigger, Lenis | Parallax hero |
+| State | React state + localStorage | Data demo/persisten lokal |
+| Deploy | Vercel (static SPA, rewrite) | Hosting |
+
+**Catatan:** tidak ada backend/database. Semua data adalah seed + localStorage,
+sehingga cocok untuk prototipe dan validasi arah produk, bukan produksi.
+
+**Aset avatar:** mengikuti *Avatar Illustration System* karya Micah Lanier
+(via DiceBear `micah`), lisensi **CC BY 4.0**. Setiap SVG menyimpan metadata
+atribusi. File di-*generate* sekali ke `public/avatars/`, bukan panggilan API
+saat runtime.
+
+### Kunci localStorage
+
+- `standalone_session_v1` — sesi user.
+- `study_sessions_v1` — sesi belajar.
+- `study_accepted_v1` — partner yang di-accept.
+- `study_classes_v1` — kelas komunitas (termasuk review & weekly membership).
+
+### Struktur source
+
+```text
+src/
+├── App.tsx                      # routes
+├── components/
+│   ├── standalone-site.tsx      # landing
+│   ├── standalone-logo.tsx      # brand & mark
+│   ├── avatar-illustration.tsx  # avatar Micah (peta nama + pool deterministik)
+│   ├── study-dashboard.tsx      # seluruh UI dashboard
+│   └── ui/parallax-scrolling.tsx
+├── data/
+│   ├── study-seed.ts            # courses, partners, sessions, classes, discord
+│   └── standalone-seed.ts       # FIVE_FOUNDATIONS (landing); data journaling legacy
+├── lib/
+│   ├── ai-agent.ts              # saran AI rule-based (matchmaking, draf kelas, dashboard)
+│   ├── auth-session.ts          # session + gender + gaya belajar
+│   └── utils.ts
+├── pages/login.tsx
+└── types/standalone.ts          # tipe journaling legacy
+
+public/
+├── avatars/                     # 9 avatar seed + pool 40 (Micah, CC BY 4.0)
+├── logo-mark.png
+└── logo-full.png
+```
+
+---
+
+## 8. Data Model (ringkas)
+
+- `StudyCourse`: id, title, author, topic, icon, duration, rating, students, progress?
+- `StudyPartner`: id, name, handle, location, topics[], availability, rating, distanceKm, bio.
+- `StudySession`: id, topic, partnerId, partnerName, date, time, mode, location.
+- `CommunityClass`: id, topic, hostId, hostName, hostHandle, date, time, mode, channel?, location?, seats, participants[], note?, reviews?, cycleStartedAt?, weeklyMembers?.
+- `ClassReview`: userName, rating, comment?.
+- `StandaloneSessionUser`: name, handle, email, bio, gender? (`male` | `female`), learningStyles? (`structured` | `casual` | `morning` | `evening` | `deep-focus` | `discussion`).
+
+Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
+
+---
+
+## 9. Non-Functional Requirements
+
+- **Build:** `npm run build` (`tsc --noEmit && vite build`) harus hijau.
+- **Responsive:** mobile, tablet, desktop (dashboard dua kolom di `xl`).
+- **Aksesibilitas:** target WCAG 2.2 AA untuk elemen interaktif.
+- **Performance:** route di-*lazy-load*; animasi landing dibatasi.
+- **Reliability:** data lokal; reset dengan menghapus localStorage.
+- **Maintainability:** komponen & tipe terorganisasi; ikuti pola yang ada.
+- **Bahasa:** landing & label navigasi English; beberapa aksi/modal masih
+  Indonesian. Selaraskan saat bagian tersebut disentuh.
+
+---
+
+## 10. Roadmap
+
+### Phase 1 — Prototype (sekarang)
+
+- Landing, auth lokal, dashboard, partner matching, courses, schedule, messages, settings.
+- Kelas komunitas + weekly membership + review.
+- AI co-pilot rule-based (matchmaking, draf kelas, saran dashboard).
+- Persistensi localStorage.
+
+### Phase 2 — Backend & Akun Nyata
+
+- Auth server, database user/partner/kelas/review.
+- Sinkronisasi lintas perangkat.
+- Notifikasi dasar.
+
+### Phase 3 — Komunitas Realtime
+
+- Chat realtime.
+- Voice/video in-app (atau integrasi yang lebih mulus dari Discord).
+- Reminder & kalender.
+
+### Phase 4 — Skala & Monetisasi
+
+- Premium/billing jika dibutuhkan.
+- Admin & moderasi.
+- PWA/mobile.
+- AI agent berbasis LLM (via proxy server) untuk rekomendasi partner/kelas, draft, dan ringkasan.
+
+---
+
+## 11. Kriteria Selesai MVP (prototype)
+
+- Pengguna bisa login/registrasi/demo dan masuk `/app`.
+- Pengguna bisa mencari partner, accept, dan menjadwalkan sesi.
+- Pengguna bisa membuka kelas dengan **topik bebas** dan melihatnya di Courses/Schedule.
+- Pengguna bisa join kelas sebelum cutoff, melakukan decline, dan memberi review setelah selesai.
+- Weekly membership dan restart minggu berjalan sesuai aturan bisnis.
+- Profil + preferensi gender tersimpan; avatar ilustrasi Micah yang berbeda per pengguna tampil konsisten di profil, partner, pesan, dan anggota kelas.
+- AI memberi reminder sesi, saran matchmaking/kelas/aksi, dan memakai gaya belajar profil — semua tanpa backend.
+- Build hijau dan tampilan rapi di mobile & desktop.
+
+---
+
+## 12. Prinsip Produk
+
+Lima fondasi Standalone:
+
+1. **Learn** — menjelajahi topik dan skill yang ingin dikuasai.
+2. **Match** — menemukan study partner dengan minat dan waktu yang cocok.
+3. **Schedule** — mengatur sesi belajar bareng secara rutin.
+4. **Connect** — berdiskusi dan saling menjaga semangat.
+5. **Grow** — melacak progres dan merayakan kemajuan.
+
+> Standalone bukan soal belajar sendirian lebih cepat, tapi tentang siapa yang
+> menemani perjalanan belajarmu tetap konsisten.
