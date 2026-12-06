@@ -42,6 +42,15 @@ import {
   type StandaloneLearningStyle,
   type StandaloneSessionUser,
 } from '@/lib/auth-session';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import {
+  createClass,
+  fetchClasses,
+  joinClass,
+  leaveClass,
+  restartWeek,
+  submitReview,
+} from '@/lib/class-service';
 import {
   COURSES,
   COURSE_TOPICS,
@@ -3108,6 +3117,7 @@ export function StudyDashboard() {
   const [partnerQuery, setPartnerQuery] = useState('');
   const [sessions, setSessions] = useState<StudySession[]>(INITIAL_SESSIONS);
   const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
+  const [classesFromServer, setClassesFromServer] = useState(false);
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [classDetailTarget, setClassDetailTarget] = useState<CommunityClass | null>(null);
   const [reviewTarget, setReviewTarget] = useState<CommunityClass | null>(null);
@@ -3130,33 +3140,49 @@ export function StudyDashboard() {
         const parsed = JSON.parse(raw) as StudySession[];
         if (Array.isArray(parsed)) setSessions(parsed);
       }
-      const rawClasses = localStorage.getItem(CLASSES_KEY);
-      if (rawClasses) {
-        const parsed = JSON.parse(rawClasses) as CommunityClass[];
-        if (Array.isArray(parsed)) {
-          const seedById = new Map(INITIAL_CLASSES.map((item) => [item.id, item] as const));
-          const merged: CommunityClass[] = parsed.map((item) => {
-            const seed = seedById.get(item.id);
-            const weeklyMembers =
-              item.weeklyMembers ?? seed?.weeklyMembers ?? item.participants;
-            return {
-              ...item,
-              cycleStartedAt: item.cycleStartedAt ?? seed?.cycleStartedAt,
-              weeklyMembers,
-              participants: Array.from(new Set([...item.participants, ...weeklyMembers])),
-            };
-          });
-          INITIAL_CLASSES.forEach((item) => {
-            if (!merged.some((existing) => existing.id === item.id)) merged.push(item);
-          });
-          setClasses(merged);
+      if (!isSupabaseConfigured()) {
+        const rawClasses = localStorage.getItem(CLASSES_KEY);
+        if (rawClasses) {
+          const parsed = JSON.parse(rawClasses) as CommunityClass[];
+          if (Array.isArray(parsed)) {
+            const seedById = new Map(INITIAL_CLASSES.map((item) => [item.id, item] as const));
+            const merged: CommunityClass[] = parsed.map((item) => {
+              const seed = seedById.get(item.id);
+              const weeklyMembers =
+                item.weeklyMembers ?? seed?.weeklyMembers ?? item.participants;
+              return {
+                ...item,
+                cycleStartedAt: item.cycleStartedAt ?? seed?.cycleStartedAt,
+                weeklyMembers,
+                participants: Array.from(new Set([...item.participants, ...weeklyMembers])),
+              };
+            });
+            INITIAL_CLASSES.forEach((item) => {
+              if (!merged.some((existing) => existing.id === item.id)) merged.push(item);
+            });
+            setClasses(merged);
+          }
         }
       }
     } catch {
       // Ignore storage errors
     }
     setAuthChecked(true);
+
+    if (isSupabaseConfigured()) {
+      void loadClassesFromServer();
+    }
   }, [navigate]);
+
+  const loadClassesFromServer = async () => {
+    const result = await fetchClasses();
+    if (result.ok) {
+      setClasses(result.classes);
+      setClassesFromServer(true);
+    } else {
+      showToast(`Gagal memuat kelas: ${result.message ?? 'tidak diketahui'}`);
+    }
+  };
 
   const showToast = (message: string) => {
     setToast(message);
@@ -3218,6 +3244,17 @@ export function StudyDashboard() {
           : item
       )
     );
+    if (classesFromServer) {
+      void joinClass(cls.id).then((result) => {
+        if (!result.ok) {
+          showToast(`Gagal join: ${result.message ?? 'tidak diketahui'}`);
+          return;
+        }
+        void loadClassesFromServer();
+        showToast(`Joined ${cls.topic} class`);
+      });
+      return;
+    }
     showToast(`Joined ${cls.topic} class`);
   };
 
@@ -3237,6 +3274,17 @@ export function StudyDashboard() {
       )
     );
     setClassDetailTarget(null);
+    if (classesFromServer) {
+      void leaveClass(cls.id).then((result) => {
+        if (!result.ok) {
+          showToast(`Gagal keluar kelas: ${result.message ?? 'tidak diketahui'}`);
+          return;
+        }
+        void loadClassesFromServer();
+        showToast('Batal ikut kelas');
+      });
+      return;
+    }
     showToast('Batal ikut kelas');
   };
 
@@ -3258,10 +3306,42 @@ export function StudyDashboard() {
       )
     );
     setClassDetailTarget(null);
+    if (classesFromServer) {
+      void restartWeek(cls.id, nextDate).then((result) => {
+        if (!result.ok) {
+          showToast(`Gagal buka minggu baru: ${result.message ?? 'tidak diketahui'}`);
+          return;
+        }
+        void loadClassesFromServer();
+        showToast('Minggu baru dibuka — accept untuk lanjut');
+      });
+      return;
+    }
     showToast('Minggu baru dibuka — accept untuk lanjut');
   };
 
   const handleCreateClass = (cls: CommunityClass) => {
+    if (classesFromServer) {
+      void createClass({
+        topic: cls.topic,
+        date: cls.date,
+        time: cls.time,
+        mode: cls.mode,
+        channel: cls.channel,
+        location: cls.location,
+        seats: cls.seats,
+        note: cls.note,
+      }).then((result) => {
+        if (!result.ok) {
+          showToast(`Gagal buka kelas: ${result.message ?? 'tidak diketahui'}`);
+          return;
+        }
+        setClassModalOpen(false);
+        void loadClassesFromServer();
+        showToast('Class opened');
+      });
+      return;
+    }
     persistClasses([cls, ...classes]);
     setClassModalOpen(false);
     showToast('Class opened');
@@ -3280,6 +3360,17 @@ export function StudyDashboard() {
       })
     );
     setReviewTarget(null);
+    if (classesFromServer) {
+      void submitReview(cls.id, rating, comment).then((result) => {
+        if (!result.ok) {
+          showToast(`Gagal kirim review: ${result.message ?? 'tidak diketahui'}`);
+          return;
+        }
+        void loadClassesFromServer();
+        showToast('Review terkirim');
+      });
+      return;
+    }
     showToast('Review terkirim');
   };
 
