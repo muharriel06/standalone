@@ -32,12 +32,17 @@ Identitas memakai `auth.uid()` (uuid), bukan nama. Kolom `display_name` hanya la
 | Tabel | Kunci | Catatan |
 | --- | --- | --- |
 | `profiles` | `id` = `auth.users.id` | Dibuat otomatis lewat trigger `handle_new_user` |
-| `courses` | `id` text | Katalog, dibaca semua user login |
-| `classes` | `id` uuid | `host_id` → profiles |
-| `class_members` | (`class_id`, `user_id`) | `is_weekly_member` menggantikan array `weeklyMembers` |
-| `study_sessions` | `id` uuid | Hanya pemilik dan pasangan yang bisa baca |
-| `class_reviews` | (`class_id`, `user_id`) | Satu review per user per kelas; update menimpa |
-| `messages` | `id` uuid | Hanya pengirim dan penerima |
+| `courses` | `id` text | Katalog, dibaca anon maupun user login |
+| `classes` | `id` uuid | Host → `profiles.id`; hanya user login |
+| `class_members` | (`class_id`, `user_id`) | `is_weekly_member` menggantikan array `weeklyMembers`; hanya user login |
+| `study_sessions` | `id` uuid | Hanya pemilik dan pasangan (belum dipakai UI) |
+| `class_reviews` | (`class_id`, `user_id`) | Satu review per user per kelas; dibaca anon |
+| `messages` | `id` uuid | Hanya pengirim dan penerima (belum dipakai UI) |
+
+**Pemetaan ke UI:** `src/lib/class-service.ts` mengubah baris database menjadi
+`CommunityClass`. `hostId`, `participants`, `weeklyMembers`, dan `reviews[].userId`
+berisi slug handle (`muhe`, `mayaputri`), bukan uuid, supaya komponen lama tidak
+perlu diubah. Arah sebaliknya memakai `auth.uid()` saat menulis.
 
 ## Row Level Security
 

@@ -3,10 +3,10 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 2.8\
+**Versi:** 2.9\
 **Update terakhir:** 2026-12-07\
 **Status:** Living document\
-**Deployment:** Static SPA di Vercel (Hobby)
+**Deployment:** SPA di Vercel (Hobby) + Supabase (auth & data kelas) + backend Discord (Railway, belum aktif)
 
 > **Aturan dokumen hidup:** Setiap kali kita mengubah arah, tujuan, ruang lingkup,
 > aturan bisnis, atau alur utama produk, PRD ini WAJIB langsung diperbarui pada
@@ -15,6 +15,14 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **2.9 — 2026-12-07**
+  - **Supabase dipakai sebagai auth dan database.** Login/registrasi kini lewat Supabase Auth (`src/lib/auth-service.ts`); tanpa `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` aplikasi kembali ke mode lokal. Password akhirnya diverifikasi server.
+  - **Kelas pindah ke Postgres.** Tabel `classes`, `class_members`, `class_reviews` menggantikan `study_classes_v1`. `src/lib/class-service.ts` memetakan uuid ke slug handle sehingga tipe `CommunityClass` dan seluruh UI lama tetap jalan. Buka kelas, join, decline, review, dan restart minggu menulis langsung ke database.
+  - **RLS + GRANT.** RLS menyaring baris; GRANT membuka akses tabel — keduanya wajib. `courses` dan `class_reviews` boleh dibaca anon; `profiles`, `classes`, `class_members` hanya untuk user login.
+  - **Profil dibuat otomatis** lewat trigger `handle_new_user` + backfill untuk user lama (`supabase/fix-profiles.sql`).
+  - **Masih di localStorage/AsyncStorage:** sesi belajar (Schedule), Messages, dan seluruh app mobile. Mobile belum tersambung ke Supabase.
+  - **Bot Discord belum aktif.** `server/` siap, tetapi token, server ID, role ID, dan peta channel belum diisi.
 
 - **2.8 — 2026-12-07**
   - **Identitas pengguna jadi `userId`.** `participants`, `weeklyMembers`, `reviews`, dan `hostId` tidak lagi memakai nama string. Nama hanya untuk tampilan lewat `displayNameFor(userId)`; `ClassReview` menyimpan `userId` + `userName` (label). Sesi lama di localStorage dimigrasi otomatis dengan menurunkan userId dari handle.
@@ -251,11 +259,23 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 | Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | UI web |
 | Ikon | lucide-react 0.475 (web), `@expo/vector-icons` (mobile) | Ikon UI |
 | Animasi landing | GSAP + ScrollTrigger, Lenis | Parallax hero |
-| State | React state + localStorage (web) / AsyncStorage (mobile) | Data demo/persisten lokal |
-| Deploy | Vercel (static SPA, rewrite) | Hosting web |
+| State | React state + localStorage/AsyncStorage + Supabase (auth & kelas) | Persisten lokal, data kelas di server |
+| Auth | Supabase Auth (email + password) | Verifikasi password di server |
+| Database | Supabase Postgres (Singapore) + RLS | `profiles`, `courses`, `classes`, `class_members`, `class_reviews`, `study_sessions`, `messages` |
+| Bot Discord | Express + discord.js di `server/` | Voice gate lewat role sementara (belum aktif) |
+| Deploy | Vercel (SPA) + Supabase + Railway untuk bot | Hosting web, data, dan bot |
 
-**Catatan:** tidak ada backend/database. Semua data adalah seed + localStorage,
-sehingga cocok untuk prototipe dan validasi arah produk, bukan produksi.
+**Catatan:** sejak 2.9 properti utama sudah di server. Yang masih lokal: sesi
+belajar, Messages, dan seluruh app mobile. Mode tanpa Supabase tetap tersedia
+untuk demo offline.
+
+**Konfigurasi:** salin `.env.example` ke `.env.local` dan isi `VITE_SUPABASE_URL`
+serta `VITE_SUPABASE_ANON_KEY`. Anon key aman di browser karena RLS; service_role
+tidak boleh dipakai di frontend.
+
+**Skema database:** `supabase/schema.sql` (tabel + RLS + GRANT + trigger profil),
+`supabase/seed.sql` (katalog kursus), dan patch `fix-policies.sql`,
+`fix-grants.sql`, `fix-profiles.sql` untuk project yang dibuat sebelum 2.9.
 
 **Aset avatar:** mengikuti *Avatar Illustration System* karya Micah Lanier
 (via DiceBear `micah`), lisensi **CC BY 4.0**. Setiap SVG menyimpan metadata

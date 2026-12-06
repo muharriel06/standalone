@@ -4,7 +4,9 @@ Ruang belajar bareng: temukan study partner, jadwalkan sesi mingguan, dan ikut a
 
 > *Learning is better together. Find your people. Show up, grow, and keep going.*
 
-Aplikasi berupa **static SPA** tanpa backend. Semua data adalah seed + `localStorage`, cocok untuk prototipe dan validasi arah produk.
+Aplikasi berupa **SPA** yang memakai Supabase untuk auth dan data kelas. Tampilan
+partner, sesi belajar, dan percakapan masih memakai data seed + `localStorage`,
+jadi hanya berfungsi penuh sebagai prototipe alur.
 
 ## Stack
 
@@ -13,6 +15,7 @@ Aplikasi berupa **static SPA** tanpa backend. Semua data adalah seed + `localSto
 - Tailwind CSS v4 (`@tailwindcss/postcss`)
 - GSAP + ScrollTrigger + Lenis untuk parallax landing
 - lucide-react untuk ikon
+- Supabase (auth + Postgres) untuk login dan data kelas
 - Deploy: Vercel (Hobby) dengan rewrite SPA
 
 ## Menjalankan
@@ -34,6 +37,20 @@ Script:
 | `npm run lint` | Typecheck saja |
 
 Tidak ada test runner. Verifikasi visual dilakukan manual lewat `dev`/`preview`.
+
+### Konfigurasi Supabase
+
+Login dan data kelas memakai Supabase. Tanpa konfigurasi, aplikasi jatuh ke mode
+lokal (localStorage) supaya demo tetap bisa jalan.
+
+```bash
+cp .env.example .env.local
+# isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY dari Settings -> API
+```
+
+Lalu jalankan `supabase/schema.sql` dan `supabase/seed.sql` di SQL Editor project.
+Anon key aman di browser karena RLS; jangan pakai service_role di frontend.
+Detail ada di [`supabase/README.md`](./supabase/README.md).
 
 ## Route
 
