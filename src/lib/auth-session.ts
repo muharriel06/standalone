@@ -18,6 +18,7 @@ const LEARNING_STYLE_VALUES: StandaloneLearningStyle[] = [
 ];
 
 export interface StandaloneSessionUser {
+  userId: string;
   name: string;
   handle: string;
   email: string;
@@ -29,6 +30,7 @@ export interface StandaloneSessionUser {
 const SESSION_KEY = 'standalone_session_v1';
 
 export const DEFAULT_USER: StandaloneSessionUser = {
+  userId: 'muhe',
   name: 'Muhe',
   handle: '@muhe',
   email: 'muhe@standalone.com',
@@ -36,6 +38,16 @@ export const DEFAULT_USER: StandaloneSessionUser = {
   gender: 'male',
   learningStyles: ['structured', 'evening'],
 };
+
+export function slugifyUser(seed: string): string {
+  const slug = seed
+    .toLowerCase()
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || DEFAULT_USER.userId;
+}
 
 export function getSessionUser(): StandaloneSessionUser | null {
   if (typeof window === 'undefined') return null;
@@ -45,6 +57,7 @@ export function getSessionUser(): StandaloneSessionUser | null {
     const parsed = JSON.parse(raw) as Partial<StandaloneSessionUser>;
     const rawStyles = parsed.learningStyles;
     return {
+      userId: parsed.userId ?? slugifyUser(parsed.handle ?? parsed.name ?? DEFAULT_USER.userId),
       name: parsed.name ?? DEFAULT_USER.name,
       handle: parsed.handle ?? DEFAULT_USER.handle,
       email: parsed.email ?? DEFAULT_USER.email,

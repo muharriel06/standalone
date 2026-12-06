@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Lock, Mail, User } from 'lucide-react';
 import { StandaloneBrand } from '@/components/standalone-logo';
 import { AvatarIllustration } from '@/components/avatar-illustration';
-import { DEFAULT_USER, setSessionUser, type StandaloneGender } from '@/lib/auth-session';
+import { DEFAULT_USER, setSessionUser, slugifyUser, type StandaloneGender } from '@/lib/auth-session';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -18,6 +18,7 @@ export default function LoginPage() {
     e.preventDefault();
     const cleanHandle = handle.startsWith('@') ? handle : `@${handle}`;
     setSessionUser({
+      userId: slugifyUser(cleanHandle.trim() || name.trim() || DEFAULT_USER.userId),
       name: name.trim() || DEFAULT_USER.name,
       handle: cleanHandle.trim() || DEFAULT_USER.handle,
       email: email.trim() || DEFAULT_USER.email,

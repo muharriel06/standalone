@@ -3,8 +3,8 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 2.7\
-**Update terakhir:** 2026-12-06\
+**Versi:** 2.8\
+**Update terakhir:** 2026-12-07\
 **Status:** Living document\
 **Deployment:** Static SPA di Vercel (Hobby)
 
@@ -15,6 +15,11 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **2.8 — 2026-12-07**
+  - **Identitas pengguna jadi `userId`.** `participants`, `weeklyMembers`, `reviews`, dan `hostId` tidak lagi memakai nama string. Nama hanya untuk tampilan lewat `displayNameFor(userId)`; `ClassReview` menyimpan `userId` + `userName` (label). Sesi lama di localStorage dimigrasi otomatis dengan menurunkan userId dari handle.
+  - **Backend awal di `server/`.** Express API + bot Discord sebagai satu-satunya pintu masuk voice: `/api/voice/join`, `/api/voice/leave`, `/api/voice/active`, `/api/health`. Voice channel terkunci default. Frontend belum memanggil API ini.
+  - AI tetap rule-based; tidak ada perubahan lingkup.
 
 - **2.7 — 2026-12-06**
   - **Web dashboard responsive penuh.** Sidebar rail desktop diganti top bar + bottom tab bar saat sempit; konten, greeting, toast, dan chart ikut menyesuaikan. Dashboard tetap dua kolom di `xl`.
@@ -311,9 +316,11 @@ public/
 - `StudyCourse`: id, title, author, topic, icon, duration, rating, students, progress?
 - `StudyPartner`: id, name, handle, location, topics[], availability, rating, distanceKm.
 - `StudySession`: id, topic, partnerId, partnerName, date, time, mode, location.
-- `CommunityClass`: id, topic, hostId, hostName, hostHandle, date, time, mode, channel?, location?, seats, participants[], note?, reviews?, cycleStartedAt?, weeklyMembers?.
-- `ClassReview`: userName, rating, comment?.
-- `StandaloneSessionUser`: name, handle, email, bio, gender? (`male` | `female`), learningStyles? (`structured` | `casual` | `morning` | `evening` | `deep-focus` | `discussion`).
+- `CommunityClass`: id, topic, hostId, hostName, hostHandle, date, time, mode, channel?, location?, seats, participants[] (userId), note?, reviews?, cycleStartedAt?, weeklyMembers? (userId).
+- `ClassReview`: userId, userName, rating, comment?.
+- `StandaloneSessionUser`: userId, name, handle, email, bio, gender? (`male` | `female`), learningStyles? (`structured` | `casual` | `morning` | `evening` | `deep-focus` | `discussion`).
+
+**Identitas pengguna memakai `userId`, bukan nama.** `participants`, `weeklyMembers`, `reviews[].userId`, dan `hostId` menyimpan userId (slug dari handle, mis. `maya-putri`, `muhe`). Nama hanya untuk tampilan, diselesaikan lewat `displayNameFor(userId)`; `userName` tetap disimpan di review sebagai label agar tidak berubah saat profil di-rename. Ini menyiapkan migrasi ke database: foreign key cukup memakai userId.
 
 Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 

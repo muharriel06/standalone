@@ -37,6 +37,7 @@ import {
   clearSessionUser,
   getSessionUser,
   setSessionUser,
+  DEFAULT_USER,
   type StandaloneGender,
   type StandaloneLearningStyle,
   type StandaloneSessionUser,
@@ -119,21 +120,21 @@ function Avatar({
 }
 
 function AvatarStack({
-  names,
+  userIds,
   extra = 0,
   size = 24,
 }: {
-  names: string[];
+  userIds: string[];
   extra?: number;
   size?: number;
 }) {
-  const shown = names.slice(0, 4);
+  const shown = userIds.slice(0, 4);
   return (
     <div className="flex items-center">
       <div className="flex -space-x-2">
-        {shown.map((name, index) => (
-          <span key={`${name}-${index}`} className="rounded-full ring-2 ring-white">
-            <Avatar name={name} size={size} shape="circle" />
+        {shown.map((userId, index) => (
+          <span key={`${userId}-${index}`} className="rounded-full ring-2 ring-white">
+            <Avatar name={displayNameFor(userId)} size={size} shape="circle" />
           </span>
         ))}
       </div>
@@ -624,9 +625,9 @@ function DashboardView({
   const weekItems = useMemo(
     () =>
       classes
-        .filter((cls) => isWeeklyMember(cls, user.name) && !classWeekComplete(cls))
+        .filter((cls) => isWeeklyMember(cls, user.userId) && !classWeekComplete(cls))
         .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)),
-    [classes, user.name]
+    [classes, user.userId]
   );
   const safeIndex = weekItems.length ? Math.min(courseIndex, weekItems.length - 1) : 0;
   const currentClass = weekItems[safeIndex];
@@ -680,8 +681,8 @@ function DashboardView({
   }, [classes]);
 
   const agentAction = useMemo(
-    () => suggestDashboardAction(classes, user.name),
-    [classes, user.name]
+    () => suggestDashboardAction(classes, user.userId),
+    [classes, user.userId]
   );
   const agentClass = agentAction.classId
     ? classes.find((cls) => cls.id === agentAction.classId)
@@ -1197,7 +1198,7 @@ function classReviewStats(cls: CommunityClass): { avg: number; count: number } {
 }
 
 function findUserReview(cls: CommunityClass, userName: string) {
-  return (cls.reviews ?? []).find((review) => review.userName === userName);
+  return (cls.reviews ?? []).find((review) => review.userId === userName);
 }
 
 function classCycleStart(cls: CommunityClass): number {
@@ -1323,7 +1324,7 @@ function ClassCard({
       <div className="mt-auto pt-4">
         <div className="flex items-center justify-between gap-2">
           <AvatarStack
-            names={cls.participants}
+            userIds={cls.participants}
             extra={Math.max(cls.participants.length - 4, 0)}
             size={28}
           />
@@ -1541,7 +1542,7 @@ function ClassDetailModal({
 
       <div className="mt-4 flex items-center gap-2">
         <AvatarStack
-          names={cls.participants}
+          userIds={cls.participants}
           extra={Math.max(cls.participants.length - 4, 0)}
           size={28}
         />
@@ -1783,7 +1784,7 @@ function OpenClassModal({
     onCreate({
       id: `class-${Date.now()}`,
       topic: cleanTopic,
-      hostId: user.handle,
+      hostId: user.userId,
       hostName: user.name,
       hostHandle: user.handle,
       date,
@@ -1792,8 +1793,8 @@ function OpenClassModal({
       channel: mode === 'Online' ? channel : undefined,
       location: mode === 'Offline' ? location.trim() || 'TBD' : undefined,
       seats: Math.max(2, Math.min(seats, 50)),
-      participants: [user.name],
-      weeklyMembers: [user.name],
+      participants: [user.userId],
+      weeklyMembers: [user.userId],
       cycleStartedAt: new Date().toISOString(),
       note: note.trim() || undefined,
     });
@@ -2542,8 +2543,8 @@ type MessageContact = {
   availability?: string;
 };
 
-function buildMessageContact(name: string): MessageContact {
-  const partner = PARTNERS.find((item) => item.name === name);
+function buildMessageContact(userId: string): MessageContact {
+  const partner = PARTNERS.find((item) => item.id === userId);
   if (partner) {
     return {
       id: partner.id,
@@ -2553,8 +2554,21 @@ function buildMessageContact(name: string): MessageContact {
       availability: partner.availability,
     };
   }
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '');
-  return { id: `contact-${slug || 'guest'}`, name, handle: `@${slug || 'guest'}` };
+  if (userId === 'muhe') {
+    return { id: 'muhe', name: DEFAULT_USER.name, handle: DEFAULT_USER.handle };
+  }
+  return { id: `contact-${userId}`, name: displayNameFor(userId), handle: `@${userId}` };
+}
+
+export function displayNameFor(userId: string): string {
+  if (userId === 'muhe') return DEFAULT_USER.name;
+  const partner = PARTNERS.find((item) => item.id === userId);
+  if (partner) return partner.name;
+  return userId
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }
 
 function MessagesView({
@@ -2567,13 +2581,13 @@ function MessagesView({
   const contacts = useMemo(() => {
     const names = new Set<string>();
     classes.forEach((cls) => {
-      if (!cls.participants.includes(user.name)) return;
+      if (!cls.participants.includes(user.userId)) return;
       cls.participants.forEach((name) => {
-        if (name !== user.name) names.add(name);
+        if (name !== user.userId) names.add(name);
       });
     });
     return Array.from(names).map(buildMessageContact);
-  }, [classes, user.name]);
+  }, [classes, user.userId]);
 
   const [activeId, setActiveId] = useState(contacts[0]?.id ?? '');
   const [threads, setThreads] = useState(MOCK_THREADS);
@@ -3175,13 +3189,13 @@ export function StudyDashboard() {
 
   const handleJoinClass = (cls: CommunityClass) => {
     if (!user) return;
-    if (isWeeklyMember(cls, user.name)) return;
+    if (isWeeklyMember(cls, user.userId)) return;
     const state = classJoinState(cls);
     if (!state.open) {
       showToast(`Enrollment closed — ${state.label.toLowerCase()}`);
       return;
     }
-    const alreadyParticipant = cls.participants.includes(user.name);
+    const alreadyParticipant = cls.participants.includes(user.userId);
     if (!alreadyParticipant && cls.participants.length >= cls.seats) {
       showToast('This class is full');
       return;
@@ -3193,12 +3207,12 @@ export function StudyDashboard() {
               ...item,
               participants: alreadyParticipant
                 ? item.participants
-                : [...item.participants, user.name],
+                : [...item.participants, user.userId],
               weeklyMembers: [
                 ...(item.weeklyMembers ?? item.participants).filter(
-                  (name) => name !== user.name
+                  (name) => name !== user.userId
                 ),
-                user.name,
+                user.userId,
               ],
             }
           : item
@@ -3214,9 +3228,9 @@ export function StudyDashboard() {
         item.id === cls.id
           ? {
               ...item,
-              participants: item.participants.filter((name) => name !== user.name),
+              participants: item.participants.filter((name) => name !== user.userId),
               weeklyMembers: (item.weeklyMembers ?? item.participants).filter(
-                (name) => name !== user.name
+                (name) => name !== user.userId
               ),
             }
           : item
@@ -3258,10 +3272,10 @@ export function StudyDashboard() {
     persistClasses(
       classes.map((item) => {
         if (item.id !== cls.id) return item;
-        const others = (item.reviews ?? []).filter((review) => review.userName !== user.name);
+        const others = (item.reviews ?? []).filter((review) => review.userId !== user.userId);
         return {
           ...item,
-          reviews: [...others, { userName: user.name, rating, comment }],
+          reviews: [...others, { userId: user.userId, userName: user.name, rating, comment }],
         };
       })
     );
@@ -3339,7 +3353,7 @@ export function StudyDashboard() {
           {view === 'courses' ? (
             <CoursesView
               classes={classes}
-              userName={user.name}
+              userName={user.userId}
               onJoinDiscord={openDiscord}
               onDetail={setClassDetailTarget}
               onReview={setReviewTarget}
@@ -3351,7 +3365,7 @@ export function StudyDashboard() {
             <PartnersView
               query={partnerQuery}
               onQueryChange={setPartnerQuery}
-              userName={user.name}
+              userName={user.userId}
               classes={classes}
               learningStyles={user.learningStyles ?? []}
               onJoinClass={handleJoinClass}
@@ -3393,7 +3407,7 @@ export function StudyDashboard() {
       {classDetailTarget ? (
         <ClassDetailModal
           cls={classDetailTarget}
-          userName={user.name}
+          userName={user.userId}
           onClose={() => setClassDetailTarget(null)}
           onReview={(cls) => {
             setClassDetailTarget(null);
@@ -3404,7 +3418,7 @@ export function StudyDashboard() {
             (classWeekComplete(classDetailTarget) || classIsCompleted(classDetailTarget))
           }
           onRestart={handleRestartClass}
-          isMember={isWeeklyMember(classDetailTarget, user.name)}
+          isMember={isWeeklyMember(classDetailTarget, user.userId)}
           onDecline={handleDeclineClass}
         />
       ) : null}
@@ -3412,7 +3426,7 @@ export function StudyDashboard() {
       {reviewTarget ? (
         <ReviewClassModal
           cls={reviewTarget}
-          userName={user.name}
+          userName={user.userId}
           onClose={() => setReviewTarget(null)}
           onSubmit={handleSubmitReview}
         />

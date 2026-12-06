@@ -283,6 +283,7 @@ export const STANDALONE_DISCORD = {
 } as const;
 
 export interface ClassReview {
+  userId: string;
   userName: string;
   rating: number;
   comment?: string;
@@ -300,10 +301,12 @@ export interface CommunityClass {
   channel?: string;
   location?: string;
   seats: number;
+  // userId peserta. Nama tampilan diambil lewat displayNameFor().
   participants: string[];
   note?: string;
   reviews?: ClassReview[];
   cycleStartedAt?: string;
+  // userId anggota siklus mingguan.
   weeklyMembers?: string[];
 }
 
@@ -330,10 +333,10 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     mode: 'Online',
     channel: 'Figma Lab',
     seats: 8,
-    participants: ['Maya Putri', 'Clara Wijaya', 'Dimas Saputra', 'Muhe'],
+    participants: ['maya-putri', 'clara-wijaya', 'dimas-saputra', 'muhe'],
     note: 'Design system sprint — bring one component you want to polish together.',
     cycleStartedAt: '2026-12-02T09:00:00',
-    weeklyMembers: ['Maya Putri', 'Clara Wijaya', 'Dimas Saputra', 'Muhe'],
+    weeklyMembers: ['maya-putri', 'clara-wijaya', 'dimas-saputra', 'muhe'],
   },
   {
     id: 'class-spanish-circle',
@@ -346,10 +349,10 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     mode: 'Online',
     channel: 'Language Exchange',
     seats: 6,
-    participants: ['Bagas Pratama', 'Nadia Salsabila', 'Muhe'],
+    participants: ['bagas-pratama', 'nadia-salsabila', 'muhe'],
     note: 'Casual DELE B2 speaking circle. All levels welcome.',
     cycleStartedAt: '2026-12-04T09:00:00',
-    weeklyMembers: ['Bagas Pratama', 'Nadia Salsabila', 'Muhe'],
+    weeklyMembers: ['bagas-pratama', 'nadia-salsabila', 'muhe'],
   },
   {
     id: 'class-photo-walk',
@@ -362,10 +365,10 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     mode: 'Offline',
     location: 'Braga, Bandung',
     seats: 10,
-    participants: ['Rizky Aditya', 'Sinta Maharani', 'Kevin Tan', 'Muhe'],
+    participants: ['rizky-aditya', 'sinta-maharani', 'kevin-tan', 'muhe'],
     note: 'Golden hour photo walk. Bring any camera, film or digital.',
     cycleStartedAt: '2026-11-30T09:00:00',
-    weeklyMembers: ['Rizky Aditya', 'Sinta Maharani', 'Kevin Tan', 'Muhe'],
+    weeklyMembers: ['rizky-aditya', 'sinta-maharani', 'kevin-tan', 'muhe'],
   },
   {
     id: 'class-design-critique',
@@ -378,13 +381,13 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     mode: 'Online',
     channel: 'Design Critique',
     seats: 8,
-    participants: ['Muhe', 'Maya Putri', 'Rizky Aditya'],
+    participants: ['muhe', 'maya-putri', 'rizky-aditya'],
     note: 'Weekly design critique - share a screen and get feedback.',
     cycleStartedAt: '2026-12-03T19:00:00',
     weeklyMembers: [],
     reviews: [
-      { userName: 'Rizky Aditya', rating: 5, comment: 'Feedback-nya jelas dan suportif.' },
-      { userName: 'Maya Putri', rating: 4 },
+      { userId: 'rizky-aditya', userName: 'Rizky Aditya', rating: 5, comment: 'Feedback-nya jelas dan suportif.' },
+      { userId: 'maya-putri', userName: 'Maya Putri', rating: 4 },
     ],
   },
 ];
