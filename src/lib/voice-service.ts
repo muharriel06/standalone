@@ -1,0 +1,145 @@
+// Klien untuk backend Discord di server/ (Express + discord.js).
+//
+// Alur yang diminta produk:
+//   1. User klik "Join voice" di web.
+//   2. Web meminta backend memberi role sementara + membuka jendela akses.
+//   3. User masuk voice channel; bot mengeluarkan siapa pun tanpa role.
+//   4. Saat sesi berakhir, role dicabut.
+//
+// Kalau backend atau bot belum siap, fungsi ini mengembalikan pesan yang jelas
+// supaya UI bisa menampilkan alasan, bukan gagal diam-diam.
+
+const BASE_URL = (import.meta.env.VITE_VOICE_API_URL as string | undefined)?.trim() ?? '';
+
+export type VoiceStatus = {
+  ok: boolean;
+  ready: boolean;
+  reason?: string;
+  channels?: string[];
+};
+
+export type VoiceJoinResult = {
+  ok: boolean;
+  channelLabel?: string;
+  member?: string;
+  expiresAt?: string;
+  message?: string;
+  // true bila pemanggil sebaiknya membuka Discord secara manual
+  fallbackToDiscord?: boolean;
+};
+
+export function isVoiceApiConfigured(): boolean {
+  return Boolean(BASE_URL);
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+  const text = await response.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  return { status: response.status, body } as T;
+}
+
+export async function fetchVoiceStatus(): Promise<VoiceStatus> {
+  if (!isVoiceApiConfigured()) {
+    return { ok: false, ready: false, reason: 'VITE_VOICE_API_URL belum diisi' };
+  }
+  try {
+    const { status, body } = await call<{ status: number; body: { ok?: boolean; discord?: { ready?: boolean; reason?: string }; channels?: string[] } }>(
+      '/api/health'
+    );
+    if (status !== 200) {
+      return { ok: false, ready: false, reason: `backend menjawab HTTP ${status}` };
+    }
+    return {
+      ok: true,
+      ready: Boolean(body?.discord?.ready),
+      reason: body?.discord?.reason ?? undefined,
+      channels: body?.channels ?? [],
+    };
+  } catch (error) {
+    return { ok: false, ready: false, reason: (error as Error).message };
+  }
+}
+
+export async function joinVoice(
+  channelLabel: string,
+  discordUserId: string
+): Promise<VoiceJoinResult> {
+  if (!isVoiceApiConfigured()) {
+    return { ok: false, fallbackToDiscord: true, message: 'Backend voice belum dikonfigurasi' };
+  }
+
+  // Tanpa discordId kita tidak bisa memberi role. Tetap tanya backend supaya
+  // pengguna mendapat alasan yang akurat (bot belum siap / channel belum dipetakan).
+  if (!discordUserId) {
+    const health = await fetchVoiceStatus();
+    return {
+      ok: false,
+      fallbackToDiscord: true,
+      message: health.ready
+        ? 'Akun Discord belum ditautkan ke profil, jadi akses voice belum bisa dibuka otomatis.'
+        : `Bot Discord belum aktif: ${health.reason ?? 'tidak diketahui'}`,
+    };
+  }
+
+  try {
+    const { status, body } = await call<{ status: number; body: Record<string, unknown> }>(
+      '/api/voice/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ channelLabel, discordUserId }),
+      }
+    );
+
+    if (status === 200 && body?.ok) {
+      return {
+        ok: true,
+        channelLabel: body.channelLabel as string,
+        member: body.member as string,
+        expiresAt: body.expiresAt as string,
+      };
+    }
+
+    // Bot belum siap (503) atau channel belum dipetakan (404): tetap beri jalan
+    // masuk manual, tapi UI wajib memberi tahu bahwa akses belum terkunci.
+    return {
+      ok: false,
+      fallbackToDiscord: true,
+      message:
+        (body?.error as string) ??
+        (body?.detail as string) ??
+        `backend menjawab HTTP ${status}`,
+    };
+  } catch (error) {
+    return { ok: false, fallbackToDiscord: true, message: (error as Error).message };
+  }
+}
+
+export async function leaveVoice(
+  channelLabel: string,
+  discordUserId: string
+): Promise<VoiceJoinResult> {
+  if (!isVoiceApiConfigured() || !discordUserId) {
+    return { ok: true, message: 'tidak ada akses yang perlu dicabut' };
+  }
+  try {
+    const { status, body } = await call<{ status: number; body: Record<string, unknown> }>(
+      '/api/voice/leave',
+      { method: 'POST', body: JSON.stringify({ channelLabel, discordUserId }) }
+    );
+    if (status === 200) {
+      return { ok: true, message: body?.reason ? String(body.reason) : undefined };
+    }
+    return { ok: false, message: `backend menjawab HTTP ${status}` };
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
+}

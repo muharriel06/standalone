@@ -25,6 +25,8 @@ export interface StandaloneSessionUser {
   bio: string;
   gender?: StandaloneGender;
   learningStyles?: StandaloneLearningStyle[];
+  // Diisi setelah user menautkan akun Discord (dipakai voice gate).
+  discordId?: string;
 }
 
 const SESSION_KEY = 'standalone_session_v1';
@@ -63,6 +65,7 @@ export function getSessionUser(): StandaloneSessionUser | null {
       email: parsed.email ?? DEFAULT_USER.email,
       bio: parsed.bio ?? DEFAULT_USER.bio,
       gender: parsed.gender === 'male' || parsed.gender === 'female' ? parsed.gender : 'male',
+      discordId: typeof parsed.discordId === 'string' ? parsed.discordId : undefined,
       learningStyles: Array.isArray(rawStyles)
         ? rawStyles.filter((style): style is StandaloneLearningStyle =>
             LEARNING_STYLE_VALUES.includes(style as StandaloneLearningStyle)

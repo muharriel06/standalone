@@ -43,6 +43,7 @@ import {
   type StandaloneSessionUser,
 } from '@/lib/auth-session';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { isVoiceApiConfigured, joinVoice } from '@/lib/voice-service';
 import {
   createClass,
   fetchClasses,
@@ -1248,10 +1249,12 @@ function ClassCard({
   onDetail,
   onReview,
   onDecline,
+  voiceBusy = null,
 }: {
   cls: CommunityClass;
   userName: string;
   allowVoice?: boolean;
+  voiceBusy?: string | null;
   onJoin: (cls: CommunityClass) => void;
   onJoinDiscord?: (channel: string) => void;
   onDetail: (cls: CommunityClass) => void;
@@ -1387,7 +1390,9 @@ function ClassCard({
                       className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#5865F2] py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                     >
                       <Mic className="h-4 w-4" />
-                      Join voice
+                      {voiceBusy === (cls.channel ?? 'General Study')
+                        ? 'Menghubungkan…'
+                        : 'Join voice'}
                     </button>
                     {declineButton}
                   </div>
@@ -2007,6 +2012,7 @@ function PartnersView({
   onDeclineClass,
   onOpenClass,
   onDetail,
+  voiceBusy = null,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
@@ -2017,6 +2023,7 @@ function PartnersView({
   onDeclineClass: (cls: CommunityClass) => void;
   onOpenClass: () => void;
   onDetail: (cls: CommunityClass) => void;
+  voiceBusy?: string | null;
 }) {
   const openClasses = useMemo(
     () => classes.filter((cls) => classJoinState(cls).open),
@@ -2290,6 +2297,7 @@ function CoursesView({
   onReview: (cls: CommunityClass) => void;
   onDeclineClass: (cls: CommunityClass) => void;
   onBrowseClasses: () => void;
+  voiceBusy?: string | null;
 }) {
   const mine = useMemo(
     () =>
@@ -3118,6 +3126,7 @@ export function StudyDashboard() {
   const [sessions, setSessions] = useState<StudySession[]>(INITIAL_SESSIONS);
   const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
   const [classesFromServer, setClassesFromServer] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [classDetailTarget, setClassDetailTarget] = useState<CommunityClass | null>(null);
   const [reviewTarget, setReviewTarget] = useState<CommunityClass | null>(null);
@@ -3208,9 +3217,36 @@ export function StudyDashboard() {
     }
   };
 
-  const openDiscord = (channel: string) => {
+  const formatExpiry = (iso?: string) => {
+    if (!iso) return 'jendela akses habis';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return 'jendela akses habis';
+    return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const openDiscord = async (channel: string) => {
+    const label = channel || 'General Study';
+
+    if (!isVoiceApiConfigured()) {
+      window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
+      showToast(`Membuka Discord — akses voice belum terkunci otomatis`);
+      return;
+    }
+
+    setVoiceBusy(label);
+    const result = await joinVoice(label, user?.discordId ?? '');
+    setVoiceBusy(null);
+
+    if (result.ok) {
+      showToast(`Akses #${label} dibuka sampai ${formatExpiry(result.expiresAt)}`);
+      window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    // Bot belum siap / akun Discord belum tertaut: buka Discord manual, tapi
+    // katakan terus terang bahwa penguncian belum aktif.
     window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
-    if (channel) showToast(`Opening #${channel} on Discord`);
+    showToast(`Discord dibuka tanpa penguncian: ${result.message ?? 'backend belum siap'}`);
   };
 
   const handleJoinClass = (cls: CommunityClass) => {
@@ -3445,6 +3481,7 @@ export function StudyDashboard() {
             <CoursesView
               classes={classes}
               userName={user.userId}
+              voiceBusy={voiceBusy}
               onJoinDiscord={openDiscord}
               onDetail={setClassDetailTarget}
               onReview={setReviewTarget}
@@ -3463,6 +3500,7 @@ export function StudyDashboard() {
               onDeclineClass={handleDeclineClass}
               onOpenClass={() => setClassModalOpen(true)}
               onDetail={setClassDetailTarget}
+              voiceBusy={voiceBusy}
             />
           ) : null}
           {view === 'schedule' ? (

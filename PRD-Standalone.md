@@ -3,7 +3,7 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 2.9\
+**Versi:** 3.0\
 **Update terakhir:** 2026-12-07\
 **Status:** Living document\
 **Deployment:** SPA di Vercel (Hobby) + Supabase (auth & data kelas) + backend Discord (Railway, belum aktif)
@@ -15,6 +15,12 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **3.0 — 2026-12-07**
+  - **Tombol Join voice tersambung ke backend Discord.** `src/lib/voice-service.ts` memanggil `POST /api/voice/join` sebelum membuka Discord. Bila bot belum siap atau akun Discord belum ditautkan, Discord tetap dibuka manual tetapi UI menyatakan terus terang bahwa penguncian belum aktif.
+  - **Profil punya `discordId`** (opsional) sebagai tautan ke akun Discord; dipakai voice gate.
+  - **Backend mendengarkan di `0.0.0.0`**, bukan hanya IPv6. Sebelumnya browser gagal "Failed to fetch" meski `curl` berhasil, karena `app.listen(port)` mengikat `::` dan browser mencoba IPv4 lebih dulu.
+  - Voice gate tetap **belum aktif** sampai `DISCORD_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_TEMP_ROLE_ID`, dan `DISCORD_CHANNELS` diisi.
 
 - **2.9 — 2026-12-07**
   - **Supabase dipakai sebagai auth dan database.** Login/registrasi kini lewat Supabase Auth (`src/lib/auth-service.ts`); tanpa `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` aplikasi kembali ke mode lokal. Password akhirnya diverifikasi server.

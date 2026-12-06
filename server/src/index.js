@@ -104,7 +104,7 @@ app.use((req, res) => {
   res.status(404).json({ error: 'endpoint tidak ada' });
 });
 
-app.listen(config.port, () => {
+app.listen(config.port, '0.0.0.0', () => {
   console.log(`[api] Standalone server di http://localhost:${config.port}`);
   if (!discordReady()) {
     console.log('[api] Discord dinonaktifkan: isi DISCORD_TOKEN, DISCORD_GUILD_ID, DISCORD_TEMP_ROLE_ID di server/.env');
