@@ -79,13 +79,18 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 type ViewId = 'dashboard' | 'courses' | 'partners' | 'messages' | 'schedule' | 'settings';
 
-const NAV_ITEMS: { id: ViewId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: House },
-  { id: 'courses', label: 'Courses', icon: GraduationCap },
-  { id: 'partners', label: 'Study partners', icon: Users },
-  { id: 'messages', label: 'Messages', icon: Mail },
-  { id: 'schedule', label: 'Schedule', icon: CalendarDays },
-  { id: 'settings', label: 'Settings', icon: Settings },
+const NAV_ITEMS: {
+  id: ViewId;
+  label: string;
+  short: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', short: 'Home', icon: House },
+  { id: 'courses', label: 'Courses', short: 'Courses', icon: GraduationCap },
+  { id: 'partners', label: 'Study partners', short: 'Partners', icon: Users },
+  { id: 'messages', label: 'Messages', short: 'Messages', icon: Mail },
+  { id: 'schedule', label: 'Schedule', short: 'Schedule', icon: CalendarDays },
+  { id: 'settings', label: 'Settings', short: 'Settings', icon: Settings },
 ];
 
 const LEARNING_STYLE_OPTIONS: { id: StandaloneLearningStyle; label: string }[] = [
@@ -373,7 +378,7 @@ function Sidebar({
   onLogout: () => void;
 }) {
   return (
-    <aside className="fixed bottom-3 left-3 top-3 z-40 flex w-[80px] flex-col items-center rounded-[26px] bg-[#0c0c0c] px-3 py-5">
+    <aside className="fixed bottom-3 left-3 top-3 z-40 hidden w-[80px] flex-col items-center rounded-[26px] bg-[#0c0c0c] px-3 py-5 md:flex">
       <button
         type="button"
         onClick={() => onSelect('dashboard')}
@@ -420,6 +425,69 @@ function Sidebar({
         <LogOut className="h-[19px] w-[19px]" />
       </button>
     </aside>
+  );
+}
+
+function MobileTopBar({
+  title,
+  onLogout,
+}: {
+  title: string;
+  onLogout: () => void;
+}) {
+  return (
+    <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-black/5 bg-[#f5f5f5]/90 px-4 py-3 backdrop-blur-md md:hidden">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <img src="/logo-mark.png" alt="Standalone" className="h-7 w-7 shrink-0 object-contain" />
+        <span className="truncate text-sm font-semibold tracking-tight text-[#111]">{title}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onLogout}
+        aria-label="Log out"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-zinc-500 shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition-colors hover:text-[#111]"
+      >
+        <LogOut className="h-[18px] w-[18px]" />
+      </button>
+    </header>
+  );
+}
+
+function MobileNav({
+  activeView,
+  hasUpcoming,
+  onSelect,
+}: {
+  activeView: ViewId;
+  hasUpcoming: boolean;
+  onSelect: (view: ViewId) => void;
+}) {
+  return (
+    <nav className="fixed inset-x-3 bottom-3 z-40 flex items-stretch justify-between gap-0.5 rounded-[24px] bg-[#0c0c0c] px-1.5 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.5)] md:hidden">
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = activeView === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelect(item.id)}
+            aria-label={item.label}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'relative flex flex-1 flex-col items-center gap-1 rounded-[16px] py-1.5 transition-colors',
+              active ? 'bg-white/12 text-white' : 'text-white/55 active:bg-white/5'
+            )}
+          >
+            <Icon className="h-[19px] w-[19px]" />
+            <span className="text-[8px] font-medium leading-none tracking-tight">{item.short}</span>
+            {item.id === 'schedule' && hasUpcoming ? (
+              <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ef4444]" />
+            ) : null}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -700,7 +768,7 @@ function DashboardView({
           onBlur={() => setHeroHovered(false)}
         >
           <div
-            className={cn('relative z-10', activeHero.kind === 'greeting' ? '' : 'invisible')}
+            className={cn('relative z-10 pr-24 sm:pr-0', activeHero.kind === 'greeting' ? '' : 'invisible')}
             aria-hidden={activeHero.kind !== 'greeting'}
           >
             <p className="inline-flex items-center rounded-full border border-white/70 bg-white/50 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-500 shadow-[0_2px_10px_rgba(0,0,0,0.04)] backdrop-blur-md">
@@ -1403,7 +1471,7 @@ function ClassDetailModal({
 
   return (
     <ModalShell onClose={onClose} label="Detail kelas">
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3 pr-12">
         <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#111] text-white">
           <span className="text-[8px] font-medium uppercase leading-none tracking-wider text-white/55">
             {date.weekday}
@@ -3246,10 +3314,15 @@ export function StudyDashboard() {
         onLogout={handleLogout}
       />
 
+      <MobileTopBar
+        title={NAV_ITEMS.find((item) => item.id === view)?.label ?? 'Dashboard'}
+        onLogout={handleLogout}
+      />
+
       <main
         className={cn(
-          'min-h-screen pb-8 pl-[104px] pr-4 pt-4 sm:pr-6 sm:pt-6',
-          view === 'dashboard' && 'xl:h-[calc(100vh-24px)] xl:min-h-0 xl:pb-3 xl:pt-3'
+          'min-h-screen pb-24 pr-4 pt-16 md:pb-8 md:pl-[104px] md:pr-6 md:pt-6',
+          view === 'dashboard' && 'xl:h-screen xl:min-h-0 xl:pb-3 xl:pt-3'
         )}
       >
         <div className={cn('mx-auto max-w-[1440px]', view === 'dashboard' && 'xl:h-full')}>
@@ -3349,11 +3422,13 @@ export function StudyDashboard() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-[#111] px-4 py-2.5 text-[11px] font-medium text-white shadow-xl"
+          className="fixed bottom-24 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-[#111] px-4 py-2.5 text-[11px] font-medium text-white shadow-xl md:bottom-6"
         >
           {toast}
         </div>
       ) : null}
+
+      <MobileNav activeView={view} hasUpcoming={sessions.length > 0} onSelect={setView} />
     </div>
   );
 }

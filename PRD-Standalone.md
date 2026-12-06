@@ -3,8 +3,8 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 2.6\
-**Update terakhir:** 2026-12-05\
+**Versi:** 2.7\
+**Update terakhir:** 2026-12-06\
 **Status:** Living document\
 **Deployment:** Static SPA di Vercel (Hobby)
 
@@ -16,6 +16,10 @@
 
 ## 0. Changelog Arah Produk
 
+- **2.7 — 2026-12-06**
+  - **Web dashboard responsive penuh.** Sidebar rail desktop diganti top bar + bottom tab bar saat sempit; konten, greeting, toast, dan chart ikut menyesuaikan. Dashboard tetap dua kolom di `xl`.
+  - **Companion app mobile (React Native + Expo) di `mobile/`.** Implementasi paralel seluruh alur inti: login/demo, dashboard, courses, partners, schedule, messages, settings, detail kelas, buka kelas, dan jadwal sesi. Memakai `expo-router` + AsyncStorage dengan kunci data yang sama seperti web.
+  - Web tetap acuan produk; mobile adalah companion, bukan pengganti. Avatar di mobile memakai inisial + warna deterministik (aset SVG Micah baru dipakai di web); voice tetap lewat Discord via `Linking`.
 - **2.6 — 2026-12-05**
   - **Audit & optimisasi menyeluruh.** Dead code dan file legacy dihapus: tipe/seed journaling lama, alur accept partner yang tak terpakai, modal partner directory, logo lockup, ikon/tipe yang tidak dipakai, konfigurasi shadcn stale, aset referensi `bambang`, token CSS dan `.standalone-mark` yang tak terpakai, serta data `StudyPartner.bio` yang tidak pernah dirender.
   - **Perbaikan bug tanggal lokal.** Ditambahkan `src/lib/date.ts` (`toLocalISODate`) dan mengganti semua `toISOString().slice(0, 10)` agar tanggal kelas tidak mundur satu hari di zona waktu UTC+7 sebelum pukul 07.00.
@@ -99,7 +103,7 @@ konsistensi, tidak ada jadwal tetap, dan tidak ada ruang komunitas untuk berlati
 - Voice/video di dalam aplikasi (sementara memakai Discord).
 - Pembayaran/premium dan billing.
 - Admin & moderasi.
-- Aplikasi mobile native.
+- Distribusi App Store/Play Store dan build EAS (companion mobile masih dijalankan lewat Expo Go/dev build).
 - Multi-bahasa penuh.
 
 ---
@@ -238,11 +242,12 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 | --- | --- | --- |
 | Frontend | Vite 6 + React 19 + TypeScript 5.7 | SPA |
 | Routing | react-router-dom 7 | `/`, `/login`, `/app` |
-| Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | UI |
-| Ikon | lucide-react 0.475 | Ikon UI |
+| Mobile | Expo SDK 58 + React Native 0.88 + expo-router 58 (TypeScript) | Companion app di `mobile/` |
+| Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | UI web |
+| Ikon | lucide-react 0.475 (web), `@expo/vector-icons` (mobile) | Ikon UI |
 | Animasi landing | GSAP + ScrollTrigger, Lenis | Parallax hero |
-| State | React state + localStorage | Data demo/persisten lokal |
-| Deploy | Vercel (static SPA, rewrite) | Hosting |
+| State | React state + localStorage (web) / AsyncStorage (mobile) | Data demo/persisten lokal |
+| Deploy | Vercel (static SPA, rewrite) | Hosting web |
 
 **Catatan:** tidak ada backend/database. Semua data adalah seed + localStorage,
 sehingga cocok untuk prototipe dan validasi arah produk, bukan produksi.
@@ -252,7 +257,7 @@ sehingga cocok untuk prototipe dan validasi arah produk, bukan produksi.
 atribusi. File di-*generate* sekali ke `public/avatars/`, bukan panggilan API
 saat runtime.
 
-### Kunci localStorage
+### Kunci data (localStorage web / AsyncStorage mobile)
 
 - `standalone_session_v1` — sesi user.
 - `study_sessions_v1` — sesi belajar.
@@ -279,6 +284,20 @@ src/
 │   └── utils.ts
 └── pages/login.tsx
 
+mobile/                          # companion app (Expo)
+├── app.json                     # typedRoutes, splash, web output
+└── src/
+    ├── app/                     # file-based routes (expo-router)
+    │   ├── _layout.tsx          # StoreProvider + Stack + toast
+    │   ├── index.tsx            # login / demo
+    │   ├── (tabs)/              # dashboard, courses, partners, schedule, messages, settings
+    │   ├── class/[id].tsx       # detail kelas
+    │   ├── open-class.tsx       # buka kelas
+    │   └── schedule-session.tsx # jadwal sesi
+    ├── components/              # ui.tsx, screen.tsx, class-card.tsx
+    ├── data/study-seed.ts       # seed yang sama dengan web
+    └── lib/                     # models, helpers, storage, theme, store
+
 public/
 ├── avatars/                     # 9 avatar seed + pool 40 (Micah, CC BY 4.0)
 ├── logo-mark.png
@@ -303,7 +322,8 @@ Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 ## 9. Non-Functional Requirements
 
 - **Build & lint:** `npm run build` (`tsc --noEmit && vite build`) dan `npm run lint` harus hijau.
-- **Responsive:** mobile, tablet, desktop (dashboard dua kolom di `xl`).
+- **Responsive:** mobile, tablet, desktop (dashboard dua kolom di `xl`). Mobile companion memakai top bar + bottom tab bar dengan safe-area.
+- **Mobile build:** typecheck `npx tsc --noEmit` di `mobile/` harus hijau; dependency Expo dipasang lewat `npx expo install`.
 - **Aksesibilitas:** target WCAG 2.2 AA. Modal punya `aria-label`, fokus awal, dan Escape; toast `role="status"`; input/select punya label; notifikasi punya `aria-expanded`/`aria-controls`; carousel pause saat hover/fokus dan menghormati `prefers-reduced-motion`.
 - **Performance:** route di-*lazy-load*; chunk vendor dipisah; gambar diberi dimensi + `loading`/`decoding`; total CSS 54,37 kB (gzip 9,75 kB).
 - **SEO:** `lang="id"`, title/description, Open Graph, Twitter Card, JSON-LD, favicon/apple-touch-icon, preload logo LCP.
