@@ -109,10 +109,11 @@ alter table public.study_sessions enable row level security;
 alter table public.class_reviews  enable row level security;
 alter table public.messages       enable row level security;
 
--- profiles: semua login boleh membaca profil publik, hanya pemilik yang mengubah.
+-- profiles: hanya user login yang boleh membaca profil (nama & handle).
+-- Anon sengaja tidak diberi GRANT, jadi policy ini tidak membuat data terbuka.
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles
-  for select using (auth.role() = 'authenticated');
+  for select to authenticated using (true);
 
 drop policy if exists profiles_write_own on public.profiles;
 create policy profiles_write_own on public.profiles
@@ -122,12 +123,13 @@ drop policy if exists profiles_insert_own on public.profiles;
 create policy profiles_insert_own on public.profiles
   for insert with check (auth.uid() = id);
 
--- courses: katalog publik yang dibaca semua user login, ditulis lewat service role saja.
+-- courses: katalog publik. Boleh dibaca tanpa login; penulisan hanya lewat SQL.
 drop policy if exists courses_read on public.courses;
 create policy courses_read on public.courses
-  for select using (auth.role() = 'authenticated');
+  for select using (true);
 
--- classes: dibaca semua user login; dibuat dan diubah hanya oleh host.
+-- classes: hanya untuk user yang sudah login. Jangan dibuka ke anon karena berisi
+-- jadwal, channel, dan daftar peserta. Dibuat dan diubah hanya oleh host.
 drop policy if exists classes_read on public.classes;
 create policy classes_read on public.classes
   for select using (auth.role() = 'authenticated');
@@ -144,7 +146,7 @@ drop policy if exists classes_delete_host on public.classes;
 create policy classes_delete_host on public.classes
   for delete using (auth.uid() = host_id);
 
--- class_members: peserta melihat anggota kelasnya; user mendaftar/keluar sendiri.
+-- class_members: hanya user login yang boleh melihat daftar anggota.
 drop policy if exists members_read on public.class_members;
 create policy members_read on public.class_members
   for select using (auth.role() = 'authenticated');
@@ -166,10 +168,11 @@ drop policy if exists sessions_write_own on public.study_sessions;
 create policy sessions_write_own on public.study_sessions
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
--- class_reviews: semua boleh baca, user hanya menulis review miliknya.
+-- class_reviews: boleh dibaca siapa pun (rating tampil di katalog),
+-- tetapi user hanya bisa menulis review miliknya sendiri.
 drop policy if exists reviews_read on public.class_reviews;
 create policy reviews_read on public.class_reviews
-  for select using (auth.role() = 'authenticated');
+  for select using (true);
 
 drop policy if exists reviews_write_own on public.class_reviews;
 create policy reviews_write_own on public.class_reviews
@@ -183,6 +186,27 @@ create policy messages_read on public.messages
 drop policy if exists messages_send on public.messages;
 create policy messages_send on public.messages
   for insert with check (auth.uid() = sender_id);
+
+-- ============================================================ GRANT
+-- RLS menyaring baris, GRANT membuka akses tabel. Keduanya wajib.
+grant usage on schema public to anon, authenticated;
+
+grant select on public.courses to anon, authenticated;
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+
+grant select on public.classes to authenticated;
+grant insert, update, delete on public.classes to authenticated;
+
+grant select on public.class_members to authenticated;
+grant insert, delete on public.class_members to authenticated;
+
+grant select, insert, update, delete on public.study_sessions to authenticated;
+
+grant select on public.class_reviews to anon, authenticated;
+grant insert, update, delete on public.class_reviews to authenticated;
+
+grant select, insert on public.messages to authenticated;
 
 -- ---------------------------------------------------- profil otomatis
 create or replace function public.handle_new_user()

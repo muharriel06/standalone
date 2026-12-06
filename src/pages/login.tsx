@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Lock, Mail, User } from 'lucide-react';
 import { StandaloneBrand } from '@/components/standalone-logo';
 import { AvatarIllustration } from '@/components/avatar-illustration';
 import { DEFAULT_USER, setSessionUser, slugifyUser, type StandaloneGender } from '@/lib/auth-session';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { signInWithPassword, signUpWithPassword } from '@/lib/auth-service';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -13,18 +15,53 @@ export default function LoginPage() {
   const [email, setEmail] = useState('muhe@standalone.com');
   const [password, setPassword] = useState('standalone123');
   const [gender, setGender] = useState<StandaloneGender>('male');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const serverAuth = isSupabaseConfigured();
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const cleanHandle = handle.startsWith('@') ? handle : `@${handle}`;
-    setSessionUser({
-      userId: slugifyUser(cleanHandle.trim() || name.trim() || DEFAULT_USER.userId),
-      name: name.trim() || DEFAULT_USER.name,
-      handle: cleanHandle.trim() || DEFAULT_USER.handle,
-      email: email.trim() || DEFAULT_USER.email,
-      bio: DEFAULT_USER.bio,
+    setError(null);
+
+    if (!serverAuth) {
+      const cleanHandle = handle.startsWith('@') ? handle : `@${handle}`;
+      setSessionUser({
+        userId: slugifyUser(cleanHandle.trim() || name.trim() || DEFAULT_USER.userId),
+        name: name.trim() || DEFAULT_USER.name,
+        handle: cleanHandle.trim() || DEFAULT_USER.handle,
+        email: email.trim() || DEFAULT_USER.email,
+        bio: DEFAULT_USER.bio,
+        gender,
+      });
+      navigate('/app');
+      return;
+    }
+
+    if (mode === 'login') {
+      setBusy(true);
+      const result = await signInWithPassword(email, password);
+      setBusy(false);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      navigate('/app');
+      return;
+    }
+
+    setBusy(true);
+    const result = await signUpWithPassword({
+      email,
+      password,
+      displayName: name,
+      handle,
       gender,
     });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
     navigate('/app');
   };
 
@@ -184,11 +221,21 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {error ? (
+            <p
+              role="status"
+              className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-300"
+            >
+              {error}
+            </p>
+          ) : null}
+
           <button
             type="submit"
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white text-xs font-semibold uppercase tracking-[0.18em] text-black transition-opacity hover:opacity-90"
+            disabled={busy}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white text-xs font-semibold uppercase tracking-[0.18em] text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {mode === 'login' ? 'Masuk' : 'Daftar & Lanjut'}
+            {busy ? 'Memproses…' : mode === 'login' ? 'Masuk' : 'Daftar & Lanjut'}
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
@@ -204,8 +251,13 @@ export default function LoginPage() {
           onClick={handleQuickDemo}
           className="mt-4 w-full rounded-full border border-white/15 bg-white/[0.04] py-2.5 font-mono text-xs text-zinc-200 transition-colors hover:border-white/35 hover:bg-white/10"
         >
-          Masuk cepat sebagai @muhe
+          {serverAuth ? 'Masuk cepat tanpa akun (mode demo)' : 'Masuk cepat sebagai @muhe'}
         </button>
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-zinc-500">
+          {serverAuth
+            ? 'Mode demo tidak menyimpan data ke server — hanya di browser ini.'
+            : 'Supabase belum dikonfigurasi. Login masih lokal (tanpa verifikasi password).'}
+        </p>
       </main>
 
       <footer className="standalone-credits pb-0">

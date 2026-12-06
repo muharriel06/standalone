@@ -1,0 +1,172 @@
+// Sinkronisasi profil dan sesi antara Supabase Auth dan state lokal.
+//
+// Mode fallback: bila Supabase belum dikonfigurasi, seluruh fungsi kembali ke
+// perilaku lama (localStorage saja) supaya aplikasi tetap bisa didemokan.
+
+import {
+  clearSessionUser,
+  getSessionUser,
+  setSessionUser,
+  slugifyUser,
+  DEFAULT_USER,
+  type StandaloneLearningStyle,
+  type StandaloneSessionUser,
+} from '@/lib/auth-session';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
+
+export type AuthResult =
+  | { ok: true; user: StandaloneSessionUser | null }
+  | { ok: false; message: string };
+
+type ProfileRow = {
+  id: string;
+  handle: string;
+  display_name: string;
+  bio: string | null;
+  gender: string | null;
+  learning_styles: string[] | null;
+};
+
+const LEARNING_STYLES: StandaloneLearningStyle[] = [
+  'structured',
+  'casual',
+  'morning',
+  'evening',
+  'deep-focus',
+  'discussion',
+];
+
+async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const authUser = sessionData.session?.user;
+  if (!authUser) return null;
+
+  const { data: profile, error } = await supabase
+    .from('profiles')
+    .select('id, handle, display_name, bio, gender, learning_styles')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+
+  const row = profile as ProfileRow | null;
+  const handle = row?.handle ? `@${row.handle}` : `@${slugifyUser(authUser.email ?? authUser.id)}`;
+
+  const user: StandaloneSessionUser = {
+    userId: row?.handle ? row.handle : slugifyUser(authUser.email ?? authUser.id),
+    name: row?.display_name ?? authUser.email?.split('@')[0] ?? DEFAULT_USER.name,
+    handle,
+    email: authUser.email ?? '',
+    bio: row?.bio ?? '',
+    gender: row?.gender === 'female' ? 'female' : 'male',
+    learningStyles: (row?.learning_styles ?? []).filter((style): style is StandaloneLearningStyle =>
+      LEARNING_STYLES.includes(style as StandaloneLearningStyle)
+    ),
+  };
+
+  setSessionUser(user);
+  return user;
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<AuthResult> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: true, user: getSessionUser() };
+
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) return { ok: false, message: error.message };
+
+  try {
+    return { ok: true, user: await profileFromAuth() };
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
+}
+
+export async function signUpWithPassword(input: {
+  email: string;
+  password: string;
+  displayName: string;
+  handle: string;
+  gender: 'male' | 'female';
+}): Promise<AuthResult> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: true, user: null };
+
+  const handle = slugifyUser(input.handle);
+
+  const { data, error } = await supabase.auth.signUp({
+    email: input.email.trim(),
+    password: input.password,
+    options: {
+      data: { display_name: input.displayName.trim(), handle },
+    },
+  });
+
+  if (error) return { ok: false, message: error.message };
+
+  // Trigger handle_new_user sudah membuat baris profil dari metadata.
+  if (data.user) {
+    await supabase
+      .from('profiles')
+      .update({ gender: input.gender })
+      .eq('id', data.user.id);
+  }
+
+  if (!data.session) {
+    return {
+      ok: false,
+      message: 'Pendaftaran berhasil. Cek email untuk konfirmasi sebelum masuk.',
+    };
+  }
+
+  try {
+    return { ok: true, user: await profileFromAuth() };
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
+}
+
+export async function signOut(): Promise<void> {
+  const supabase = getSupabase();
+  if (supabase) await supabase.auth.signOut();
+  clearSessionUser();
+}
+
+export async function restoreSession(): Promise<StandaloneSessionUser | null> {
+  if (!isSupabaseConfigured()) return getSessionUser();
+  try {
+    const user = await profileFromAuth();
+    if (user) return user;
+  } catch {
+    // jatuh ke localStorage di bawah
+  }
+  return getSessionUser();
+}
+
+export async function saveProfile(user: StandaloneSessionUser): Promise<AuthResult> {
+  const supabase = getSupabase();
+  setSessionUser(user);
+  if (!supabase) return { ok: true, user };
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const authUser = sessionData.session?.user;
+  if (!authUser) return { ok: true, user };
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      display_name: user.name,
+      handle: slugifyUser(user.handle),
+      bio: user.bio,
+      gender: user.gender ?? 'male',
+      learning_styles: user.learningStyles ?? [],
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', authUser.id);
+
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, user };
+}
