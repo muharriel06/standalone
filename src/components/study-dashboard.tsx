@@ -45,6 +45,7 @@ import {
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { saveProfile } from '@/lib/auth-service';
 import { isVoiceApiConfigured, joinVoice } from '@/lib/voice-service';
+import { fetchPartners } from '@/lib/partner-service';
 import { linkDiscordManually, linkDiscordViaOAuth, unlinkDiscord } from '@/lib/discord-link';
 import {
   createClass,
@@ -3018,15 +3019,18 @@ function ModalShell({
 
 function ScheduleModal({
   target,
+  partners,
   onClose,
   onSave,
 }: {
   target: { topic: string; partner?: StudyPartner };
+  partners: StudyPartner[];
   onClose: () => void;
   onSave: (session: StudySession) => void;
 }) {
-  const [partnerId, setPartnerId] = useState(target.partner?.id ?? PARTNERS[0].id);
-  const [topic, setTopic] = useState(target.topic || PARTNERS[0].topics[0]);
+  const options = partners.length > 0 ? partners : PARTNERS;
+  const [partnerId, setPartnerId] = useState(target.partner?.id ?? options[0].id);
+  const [topic, setTopic] = useState(target.topic || (options[0].topics[0] ?? ''));
   const [date, setDate] = useState(() => toLocalISODate());
   const [time, setTime] = useState('19:00');
   const room = target.partner ? PARTNER_ROOM[target.partner.id] : undefined;
@@ -3034,7 +3038,7 @@ function ScheduleModal({
   const [channel, setChannel] = useState(room?.channel ?? STANDALONE_DISCORD.channels[0]);
   const [location, setLocation] = useState(target.partner?.location ?? '');
 
-  const selectedPartner = PARTNERS.find((partner) => partner.id === partnerId) ?? PARTNERS[0];
+  const selectedPartner = options.find((partner) => partner.id === partnerId) ?? options[0];
   const topicOptions = useMemo(
     () => Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics])),
     [topic, selectedPartner]
@@ -3190,6 +3194,7 @@ export function StudyDashboard() {
   const [sessions, setSessions] = useState<StudySession[]>(INITIAL_SESSIONS);
   const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
   const [classesFromServer, setClassesFromServer] = useState(false);
+  const [partners, setPartners] = useState<StudyPartner[]>(PARTNERS);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [discordMessage, setDiscordMessage] = useState<string | null>(null);
   const [classModalOpen, setClassModalOpen] = useState(false);
@@ -3245,6 +3250,9 @@ export function StudyDashboard() {
 
     if (isSupabaseConfigured()) {
       void loadClassesFromServer();
+      void fetchPartners().then((result) => {
+        if (result.ok && result.partners.length > 0) setPartners(result.partners);
+      });
     }
   }, [navigate]);
 
@@ -3634,6 +3642,7 @@ export function StudyDashboard() {
       {scheduleTarget ? (
         <ScheduleModal
           target={scheduleTarget}
+          partners={partners}
           onClose={() => setScheduleTarget(null)}
           onSave={handleSaveSession}
         />
