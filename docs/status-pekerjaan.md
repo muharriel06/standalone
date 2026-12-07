@@ -23,10 +23,12 @@
 | OAuth Discord | ✅ Selesai | `auth.identities` berisi provider `discord` |
 | AI rule-based | ✅ Jalan | 6 fungsi, sesuai keputusan pemilik produk |
 | Analisis PRD | ✅ Selesai | `docs/analisis-prd-dipakai-dibuang.md` |
-| **Mobile tersambung backend** | ❌ **Belum** | masih AsyncStorage, tanpa Supabase |
-| **Voice di mobile** | ❌ **Belum** | belum ada deep link di mobile |
+| Mobile | ⏭️ Dialihkan | dipindahkan ke pemilik produk (bukan lingkup Naufal) |
 
-**Audit otomatis:** 18 lulus, 0 gagal (`node scripts/audit-full.mjs`).
+**Audit API:** 44 lulus, 0 gagal (`node scripts/audit-final.mjs`).
+**Audit UI (browser):** login, dashboard, Courses, Partners, Schedule (8 partner dari DB),
+Messages, Settings (Discord tertaut), buka kelas dari modal → tersimpan di DB,
+klik Join voice → role Discord terpasang + deep link terbuka.
 
 ---
 
@@ -93,11 +95,10 @@
 
 ## 5. Yang belum dikerjakan
 
-1. **Mobile tersambung Supabase.** `mobile/` masih AsyncStorage; tidak ada `createClient`, tidak ada login server. Typecheck bersih, tetapi fungsinya masih lokal.
-2. **Voice di mobile.** Belum ada deep link; di web sudah jalan.
-3. **Rating partner** masih 0 — belum ada tabel review partner.
-4. **Deep link di mode demo** (tanpa backend) tetap memakai invite.
-5. **Laporan/laporan UAS** (dokumen terpisah) belum disusun.
+1. **Rating partner** masih 0 — belum ada tabel review partner (di luar lingkup jobdesk).
+2. **Deep link di mode demo** (tanpa backend) tetap memakai invite.
+3. **Dokumen laporan UAS** belum disusun.
+4. **Mobile** dipindahkan ke pemilik produk, bukan bagian dari pekerjaan ini.
 
 ---
 
@@ -106,7 +107,8 @@
 ```bash
 cd C:\Users\Naufal\standalone
 npx tsc --noEmit          # web: harus 0 error
+node scripts/audit-full.mjs             # 18 PASS (audit API dasar)
 npm run build             # harus sukses
 cd server && npm run check
-cd ../ && node scripts/audit-full.mjs   # 18 PASS, 0 FAIL
+cd ../ && node scripts/audit-final.mjs  # 44 PASS, 0 FAIL (jobdesk web)
 ```
