@@ -173,7 +173,7 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 - Login/registrasi lokal (nama, username/handle, email, password, gender).
 - Mode register menyertakan pilihan **Cowok/Cewek** dan pratinjau avatar ilustrasi Micah yang berbeda per nama pengguna.
 - "Quick demo" memakai `DEFAULT_USER` (Muhe).
-- Sesi disimpan di localStorage (`standalone_session_v1`). Belum ada verifikasi server.
+- Sesi diverifikasi server lewat Supabase Auth (sejak 2.9); `standalone_session_v1` hanya cache profil untuk tampilan.
 
 ### 5.3 Dashboard
 
@@ -297,9 +297,9 @@ saat runtime.
 
 ### Kunci data (localStorage web / AsyncStorage mobile)
 
-- `standalone_session_v1` — sesi user.
-- `study_sessions_v1` — sesi belajar.
-- `study_classes_v1` — kelas komunitas (termasuk review & weekly membership).
+- `standalone_session_v1` — cache profil user (sumber utama: Supabase Auth).
+- `study_sessions_v1` — sesi belajar (belum pindah ke server).
+- `study_classes_v1` — **hanya dipakai mode demo tanpa Supabase**; sumber utama kini tabel `classes`.
 
 ### Struktur source
 
@@ -412,6 +412,7 @@ Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 - Weekly membership dan restart minggu berjalan sesuai aturan bisnis.
 - Profil + preferensi gender tersimpan; avatar ilustrasi Micah yang berbeda per pengguna tampil konsisten di profil, partner, pesan, dan anggota kelas.
 - AI memberi reminder sesi, saran matchmaking/kelas/aksi, dan memakai gaya belajar profil — semua tanpa backend.
+- Klik **Join voice** di web membuka akses voice Discord lewat role sementara; role dicabut saat sesi selesai, dan `@everyone` tidak bisa masuk voice langsung.
 - Build hijau dan tampilan rapi di mobile & desktop.
 
 ---
