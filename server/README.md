@@ -49,6 +49,21 @@ Cek: `curl http://localhost:8787/api/health`
 | POST | `/api/voice/join` | `{ discordUserId, channelLabel }` | Beri role sementara + buka jendela akses |
 | POST | `/api/voice/leave` | `{ discordUserId, channelLabel }` | Cabut role + tutup jendela akses |
 | GET | `/api/voice/active` | - | Daftar akses yang masih aktif |
+| GET | `/api/voice/status/:discordUserId` | - | Sisa waktu + status `connected` untuk satu user |
+
+## Siklus hidup akses voice
+
+Role `Standalone Voice` diberikan saat `/api/voice/join`, lalu dicabut pada tiga kondisi:
+
+1. **User keluar dari voice.** Bot berlangganan `GuildVoiceStates`; `voiceStateUpdate`
+   menutup jendela akses dan mencabut role, sehingga untuk masuk lagi harus lewat web.
+   Ini menutup celah "keluar lalu rejoin langsung dari Discord".
+2. **`/api/voice/leave`** dipanggil web (sesi selesai).
+3. **Jendela habis.** `sweeper.js` berjalan tiap 30 detik dan mencabut role untuk
+   jendela yang kedaluwarsa, tanpa menunggu user memanggil `/leave`.
+
+`@everyone` wajib ditolak Connect di setiap channel voice, dan role
+`Standalone Voice` wajib diberi Connect di channel yang sama.
 
 ## Catatan keamanan
 

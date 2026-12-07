@@ -1,6 +1,6 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
 import { config, discordReady } from './config.js';
-import { hasAccess, listActive, revokeAccess } from './session.js';
+import { hasAccess, listActive, markConnected, revokeAccess } from './session.js';
 
 let client = null;
 let ready = false;
@@ -23,7 +23,13 @@ export async function startBot() {
   if (!discordReady()) return status();
 
   client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMembers,
+      // Wajib: tanpa ini bot tidak menerima voiceStateUpdate, sehingga
+      // tidak bisa tahu siapa yang masuk/keluar voice.
+      GatewayIntentBits.GuildVoiceStates,
+    ],
   });
 
   client.on('clientReady', () => {
@@ -37,10 +43,23 @@ export async function startBot() {
 
   // Pintu masuk satu-satunya adalah web: siapa pun yang mencoba connect tanpa
   // jendela akses aktif kita kick dari voice channel.
+  //
+  // Dua peristiwa ditangani:
+  //  1. MASUK voice  -> tanpa role / tanpa jendela akses: keluarkan.
+  //  2. KELUAR voice -> tutup jendela akses dan cabut role, supaya tidak bisa
+  //     masuk lagi langsung dari Discord (celah yang diminta ditutup).
   client.on('voiceStateUpdate', async (before, after) => {
-    if (!after.channelId || after.channelId === before.channelId) return;
-    const member = after.member;
+    const member = after.member ?? before.member;
     if (!member || member.user.bot) return;
+
+    const leftVoice = Boolean(before.channelId) && before.channelId !== after.channelId;
+    const joinedVoice = Boolean(after.channelId) && before.channelId !== after.channelId;
+
+    if (leftVoice) {
+      await handleLeftVoice(member, before.channelId);
+    }
+
+    if (!joinedVoice) return;
 
     const entitled = member.roles.cache.has(config.discord.tempRoleId);
     if (!entitled) {
@@ -54,7 +73,10 @@ export async function startBot() {
     if (!hasAccess(member.id, label)) {
       // Role sudah dicabut manual atau jendela waktu habis.
       await kickFromVoice(member, after.channelId);
+      return;
     }
+
+    markConnected(member.id, label);
   });
 
   await client.login(config.discord.token);
@@ -66,6 +88,34 @@ function labelForChannelId(channelId) {
     if (id === channelId) return label;
   }
   return null;
+}
+
+// User keluar dari voice (baik disconnect sendiri, pindah channel, atau
+// di-kick). Jendela akses ditutup dan role dicabut, sehingga untuk masuk
+// lagi ia harus lewat web. Ini menutup celah "keluar lalu rejoin dari Discord".
+async function handleLeftVoice(member, channelId) {
+  const label = labelForChannelId(channelId);
+  if (!label) return;
+
+  const hadWindow = revokeAccess(member.id, label);
+  const stillHasOther = listActive().some((entry) => entry.discordUserId === member.id);
+
+  if (!hadWindow && !stillHasOther) {
+    // Tidak ada jendela akses yang tercatat: tidak perlu menyentuh role.
+    return;
+  }
+
+  if (stillHasOther) {
+    console.log(`[discord] ${member.user.tag} keluar dari ${label}; akses channel lain masih aktif`);
+    return;
+  }
+
+  try {
+    await member.roles.remove(config.discord.tempRoleId, 'Standalone: keluar dari voice');
+    console.log(`[discord] ${member.user.tag} keluar dari ${label}; role dicabut`);
+  } catch (error) {
+    console.error(`[discord] gagal mencabut role ${member.user.tag}:`, error.message);
+  }
 }
 
 async function kickFromVoice(member, channelId) {

@@ -3,7 +3,7 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 3.1\
+**Versi:** 3.2\
 **Update terakhir:** 2026-12-07\
 **Status:** Living document\
 **Deployment:** SPA di Vercel (Hobby) + Supabase (auth & data kelas) + backend Discord (Railway, belum aktif)
@@ -15,6 +15,11 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **3.2 — 2026-12-07**
+  - **Celah "keluar lalu rejoin" ditutup.** Bot kini berlangganan `GuildVoiceStates`, sehingga menerima `voiceStateUpdate`. Begitu user keluar dari voice, jendela akses ditutup dan role `Standalone Voice` dicabut; untuk masuk lagi ia harus lewat web.
+  - **Penjadwal (sweeper) tiap 30 detik** mencabut role untuk jendela yang kedaluwarsa meski user tidak pernah memanggil `/api/voice/leave`. Sebelumnya role bisa tertinggal sampai backend di-restart.
+  - **Endpoint baru** `GET /api/voice/status/:discordUserId` untuk melihat sisa waktu dan status `connected`.
 
 - **3.1 — 2026-12-07**
   - **Voice gate aktif dan teruji.** Bot Discord tersambung ke server; `@everyone` ditolak Connect di Lounge, Study Room 1, dan Study Room 2, sehingga pintu masuk hanya lewat web. API memberi role `Standalone Voice` sebelum membuka Discord dan mencabutnya saat sesi selesai.
@@ -257,6 +262,7 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 - **Inbox:** kontak hanya muncul dari peserta kelas yang sudah di-accept; belum accept kelas = inbox kosong.
 - **Restart minggu:** tanggal +7 hari, peserta direset ke host, `weeklyMembers` dikosongkan, `cycleStartedAt` direset.
 - **Review:** setelah kelas selesai; review user yang sama menggantikan review lama.
+- **Voice gate:** pintu masuk voice hanya lewat web. Role `Standalone Voice` diberikan saat `/api/voice/join` dan dicabut saat (a) user keluar dari voice, (b) `/api/voice/leave`, atau (c) jendela akses habis (sweeper 30 detik). `@everyone` ditolak Connect di setiap channel voice.
 - **AI agent:** saran bersifat *advisory* — tidak pernah mengubah data otomatis. Ruang lingkup hanya reminder, saran, dan kompatibilitas (partner + gaya belajar). Tidak ada panggilan jaringan; tidak ada API key di client. Jika nanti memakai LLM, panggilan wajib lewat proxy server.
 - **Gaya belajar:** opsional, multi-pilih, disimpan di profil (`learningStyles`); dipakai untuk skor kompatibilitas, tidak membatasi akses fitur.
 

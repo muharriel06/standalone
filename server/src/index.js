@@ -8,7 +8,8 @@ import {
   startBot,
   status as discordStatus,
 } from './discord.js';
-import { listActive, openAccess, revokeAccess } from './session.js';
+import { listActive, openAccess, revokeAccess, isConnected } from './session.js';
+import { startSweeper } from './sweeper.js';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
@@ -101,6 +102,21 @@ app.get('/api/voice/active', (req, res) => {
   res.json({ active: listActive() });
 });
 
+// Status satu user: dipakai UI untuk memutuskan menampilkan tombol Join voice
+// atau status "sedang di voice".
+app.get('/api/voice/status/:discordUserId', (req, res) => {
+  const { discordUserId } = req.params;
+  const mine = listActive().filter((entry) => entry.discordUserId === discordUserId);
+  res.json({
+    access: mine.map((entry) => ({
+      channelLabel: entry.channelLabel,
+      expiresAt: new Date(entry.expiresAt).toISOString(),
+      remainingMs: entry.remainingMs,
+      connected: isConnected(entry.discordUserId, entry.channelLabel),
+    })),
+  });
+});
+
 app.use((req, res) => {
   res.status(404).json({ error: 'endpoint tidak ada' });
 });
@@ -114,4 +130,5 @@ app.listen(config.port, '0.0.0.0', () => {
   startBot().catch((error) => {
     console.error('[api] gagal menjalankan bot:', error.message);
   });
+  startSweeper();
 });
