@@ -3,7 +3,7 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 3.2\
+**Versi:** 3.3\
 **Update terakhir:** 2026-12-07\
 **Status:** Living document\
 **Deployment:** SPA di Vercel (Hobby) + Supabase (auth & data kelas) + backend Discord (Railway, belum aktif)
@@ -15,6 +15,12 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **3.3 — 2026-12-07**
+  - **Penautan akun Discord** (`src/lib/discord-link.ts`): OAuth lewat Supabase `linkIdentity({ provider: 'discord' })`, plus jalur manual dengan validasi snowflake (17–20 digit, di bawah batas Discord). ID yang sama tidak bisa dipakai dua profil (`discord_id` unik).
+  - **UI di Settings**: status "Terhubung · <id>", tombol Lepas, tombol OAuth, dan isian manual. Pesan error menuntun ke setelan Supabase yang kurang.
+  - **`discord_id` kini terisi dari aplikasi**, bukan lagi SQL manual.
+  - OAuth belum bisa dipakai sampai dashboard Supabase diaktifkan: "Allow manual linking" + provider Discord (Client ID/Secret).
 
 - **3.2 — 2026-12-07**
   - **Celah "keluar lalu rejoin" ditutup.** Bot kini berlangganan `GuildVoiceStates`, sehingga menerima `voiceStateUpdate`. Begitu user keluar dari voice, jendela akses ditutup dan role `Standalone Voice` dicabut; untuk masuk lagi ia harus lewat web.

@@ -43,7 +43,9 @@ import {
   type StandaloneSessionUser,
 } from '@/lib/auth-session';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { saveProfile } from '@/lib/auth-service';
 import { isVoiceApiConfigured, joinVoice } from '@/lib/voice-service';
+import { linkDiscordManually, linkDiscordViaOAuth, unlinkDiscord } from '@/lib/discord-link';
 import {
   createClass,
   fetchClasses,
@@ -2745,10 +2747,19 @@ function MessagesView({
 function SettingsView({
   user,
   onSave,
+  onLinkDiscordOAuth,
+  onLinkDiscordManual,
+  onUnlinkDiscord,
+  discordMessage,
 }: {
   user: StandaloneSessionUser;
   onSave: (user: StandaloneSessionUser) => void;
+  onLinkDiscordOAuth: () => void;
+  onLinkDiscordManual: (discordId: string) => void;
+  onUnlinkDiscord: () => void;
+  discordMessage?: string | null;
 }) {
+  const [discordIdDraft, setDiscordIdDraft] = useState('');
   const [name, setName] = useState(user.name);
   const [handle, setHandle] = useState(user.handle);
   const [bio, setBio] = useState(user.bio);
@@ -2882,6 +2893,59 @@ function SettingsView({
               </button>
             ))}
           </div>
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-[11px] font-medium text-zinc-500">Akun Discord</span>
+          <p className="mb-2 text-[11px] text-zinc-400">
+            Dibutuhkan agar tombol Join voice bisa membuka akses ke channel Discord-mu.
+          </p>
+          {user.discordId ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-medium text-emerald-700">
+                <Check className="h-3.5 w-3.5" />
+                Terhubung · {user.discordId}
+              </span>
+              <button
+                type="button"
+                onClick={onUnlinkDiscord}
+                className="rounded-full border border-zinc-200 px-3 py-1.5 text-[11px] font-medium text-zinc-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              >
+                Lepas
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onLinkDiscordOAuth}
+                className="inline-flex items-center gap-2 rounded-full bg-[#5865F2] px-4 py-2 text-[11px] font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                Hubungkan lewat Discord
+              </button>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={discordIdDraft}
+                  onChange={(event) => setDiscordIdDraft(event.target.value)}
+                  placeholder="atau tempel Discord User ID"
+                  aria-label="Discord User ID"
+                  className="h-9 flex-1 rounded-xl border border-zinc-200 px-3 font-mono text-[11px] text-zinc-800 focus:border-zinc-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => onLinkDiscordManual(discordIdDraft)}
+                  className="rounded-xl bg-[#111] px-3 text-[11px] font-medium text-white transition-opacity hover:opacity-80"
+                >
+                  Simpan
+                </button>
+              </div>
+              {discordMessage ? (
+                <p className="text-[11px] leading-relaxed text-zinc-500">{discordMessage}</p>
+              ) : null}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -3127,6 +3191,7 @@ export function StudyDashboard() {
   const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
   const [classesFromServer, setClassesFromServer] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
+  const [discordMessage, setDiscordMessage] = useState<string | null>(null);
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [classDetailTarget, setClassDetailTarget] = useState<CommunityClass | null>(null);
   const [reviewTarget, setReviewTarget] = useState<CommunityClass | null>(null);
@@ -3430,7 +3495,48 @@ export function StudyDashboard() {
   const handleSaveProfile = (next: StandaloneSessionUser) => {
     setUser(next);
     setSessionUser(next);
-    showToast('Profile updated');
+    void saveProfile(next).then((result) => {
+      if (!result.ok) showToast(`Gagal simpan profil: ${result.message ?? 'tidak diketahui'}`);
+    });
+  };
+
+  const handleLinkDiscordManual = (discordId: string) => {
+    setDiscordMessage(null);
+    void linkDiscordManually(discordId).then((result) => {
+      if (!result.ok) {
+        setDiscordMessage(result.message ?? 'Gagal menautkan Discord');
+        return;
+      }
+      if (user) {
+        const next = { ...user, discordId: result.discordId };
+        setUser(next);
+        setSessionUser(next);
+      }
+      showToast('Akun Discord terhubung');
+    });
+  };
+
+  const handleLinkDiscordOAuth = () => {
+    setDiscordMessage(null);
+    void linkDiscordViaOAuth().then((result) => {
+      if (!result.ok) setDiscordMessage(result.message ?? 'Gagal memulai OAuth');
+    });
+  };
+
+  const handleUnlinkDiscord = () => {
+    setDiscordMessage(null);
+    void unlinkDiscord().then((result) => {
+      if (!result.ok) {
+        setDiscordMessage(result.message ?? 'Gagal melepas Discord');
+        return;
+      }
+      if (user) {
+        const next = { ...user, discordId: undefined };
+        setUser(next);
+        setSessionUser(next);
+      }
+      showToast('Akun Discord dilepas');
+    });
   };
 
   const handleLogout = () => {
@@ -3512,7 +3618,16 @@ export function StudyDashboard() {
             />
           ) : null}
           {view === 'messages' ? <MessagesView user={user} classes={classes} /> : null}
-          {view === 'settings' ? <SettingsView user={user} onSave={handleSaveProfile} /> : null}
+          {view === 'settings' ? (
+            <SettingsView
+              user={user}
+              onSave={handleSaveProfile}
+              onLinkDiscordOAuth={handleLinkDiscordOAuth}
+              onLinkDiscordManual={handleLinkDiscordManual}
+              onUnlinkDiscord={handleUnlinkDiscord}
+              discordMessage={discordMessage}
+            />
+          ) : null}
         </div>
       </main>
 

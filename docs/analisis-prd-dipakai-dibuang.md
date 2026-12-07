@@ -105,3 +105,16 @@ jadi jangan dihapus sebelum ada keputusan apakah mode demo dipertahankan.
 | §5.6–5.7 klaim data | Masih lokal, perlu ditandai | tambah catatan |
 | §7 "Kunci data" | Masih mencantumkan `study_classes_v1` sebagai sumber utama | pindahkan ke catatan mode demo |
 | §11 "Kriteria selesai MVP" | Belum memasukkan voice gate | tambah butir |
+
+---
+
+## 7. Pembaruan 2026-12-07 (setelah 3.3)
+
+| Butir | Status sebelumnya | Sekarang |
+| --- | --- | --- |
+| Celah "keluar lalu rejoin" | belum | **selesai** — `GuildVoiceStates` + cabut role saat keluar voice |
+| Role tertinggal saat jendela habis | belum | **selesai** — sweeper 30 detik |
+| OAuth Discord | belum | **kode siap**, menunggu dashboard Supabase (Allow manual linking + provider) |
+| Penautan Discord manual | hanya SQL | **selesai** — UI di Settings + validasi |
+
+Sisa: partners ke DB, Schedule & Messages ke DB, deep link channel, mobile.
