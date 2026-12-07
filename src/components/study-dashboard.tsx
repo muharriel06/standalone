@@ -46,6 +46,13 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { saveProfile } from '@/lib/auth-service';
 import { isVoiceApiConfigured, joinVoice } from '@/lib/voice-service';
 import { fetchPartners } from '@/lib/partner-service';
+import {
+  createSession,
+  deleteSession,
+  fetchMessages,
+  fetchSessions,
+  sendMessage,
+} from '@/lib/chat-service';
 import { linkDiscordManually, linkDiscordViaOAuth, unlinkDiscord } from '@/lib/discord-link';
 import {
   createClass,
@@ -2563,8 +2570,9 @@ type MessageContact = {
   availability?: string;
 };
 
-function buildMessageContact(userId: string): MessageContact {
-  const partner = PARTNERS.find((item) => item.id === userId);
+function buildMessageContact(userId: string, partners: StudyPartner[]): MessageContact {
+  const partner =
+    partners.find((item) => item.id === userId) ?? PARTNERS.find((item) => item.id === userId);
   if (partner) {
     return {
       id: partner.id,
@@ -2594,9 +2602,11 @@ export function displayNameFor(userId: string): string {
 function MessagesView({
   user,
   classes,
+  partners,
 }: {
   user: StandaloneSessionUser;
   classes: CommunityClass[];
+  partners: StudyPartner[];
 }) {
   const contacts = useMemo(() => {
     const names = new Set<string>();
@@ -2606,23 +2616,75 @@ function MessagesView({
         if (name !== user.userId) names.add(name);
       });
     });
-    return Array.from(names).map(buildMessageContact);
-  }, [classes, user.userId]);
+    return Array.from(names).map((id) => buildMessageContact(id, partners));
+  }, [classes, user.userId, partners]);
 
   const [activeId, setActiveId] = useState(contacts[0]?.id ?? '');
-  const [threads, setThreads] = useState(MOCK_THREADS);
+  const [threads, setThreads] = useState<Record<string, { from: 'me' | 'them'; text: string }[]>>(
+    MOCK_THREADS
+  );
   const [draft, setDraft] = useState('');
+  const [serverChat, setServerChat] = useState(true);
   const active = contacts.find((contact) => contact.id === activeId) ?? contacts[0];
-  const messages = active ? threads[active.id] ?? [] : [];
 
-  const sendMessage = (event: React.FormEvent<HTMLFormElement>) => {
+  // Muat percakapan dari server untuk kontak yang sedang aktif.
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    void fetchMessages(active.id).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setServerChat(false);
+        return;
+      }
+      setServerChat(true);
+      setThreads((prev) => ({
+        ...prev,
+        [active.id]: result.messages.map((m) => ({
+          from: m.fromMe ? 'me' : 'them',
+          text: m.body,
+        })),
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active?.id]);
+
+  const messages = active
+    ? serverChat
+      ? threads[active.id] ?? []
+      : threads[active.id] ?? []
+    : [];
+
+  const handleSendMessage = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft.trim() || !active) return;
+    const text = draft.trim();
+    setDraft('');
+
+    if (!serverChat) {
+      setThreads((prev) => ({
+        ...prev,
+        [active.id]: [...(prev[active.id] ?? []), { from: 'me', text }],
+      }));
+      return;
+    }
+
+    // Optimistis: tampilkan dulu, lalu kirim ke server.
     setThreads((prev) => ({
       ...prev,
-      [active.id]: [...(prev[active.id] ?? []), { from: 'me', text: draft.trim() }],
+      [active.id]: [...(prev[active.id] ?? []), { from: 'me', text }],
     }));
-    setDraft('');
+
+    void sendMessage(active.id, text).then((result) => {
+      if (result.ok) return;
+      setServerChat(false);
+      setThreads((prev) => ({
+        ...prev,
+        [active.id]: [...(prev[active.id] ?? []), { from: 'them', text: `Gagal terkirim: ${result.message ?? 'tidak diketahui'}` }],
+      }));
+    });
   };
 
   if (!active) {
@@ -2719,7 +2781,7 @@ function MessagesView({
             ))}
           </div>
 
-          <form onSubmit={sendMessage} className="flex items-center gap-2 border-t border-zinc-100 pt-3">
+          <form onSubmit={handleSendMessage} className="flex items-center gap-2 border-t border-zinc-100 pt-3">
             <input
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -3250,6 +3312,9 @@ export function StudyDashboard() {
 
     if (isSupabaseConfigured()) {
       void loadClassesFromServer();
+      void fetchSessions().then((result) => {
+        if (result.ok) setSessions(result.sessions);
+      });
       void fetchPartners().then((result) => {
         if (result.ok && result.partners.length > 0) setPartners(result.partners);
       });
@@ -3489,15 +3554,48 @@ export function StudyDashboard() {
   };
 
   const handleSaveSession = (session: StudySession) => {
-    persistSessions([session, ...sessions]);
     setScheduleTarget(null);
     setView('schedule');
-    showToast(`Session with ${session.partnerName} scheduled`);
+
+    if (!classesFromServer) {
+      persistSessions([session, ...sessions]);
+      showToast(`Session with ${session.partnerName} scheduled`);
+      return;
+    }
+
+    void createSession({
+      topic: session.topic,
+      partnerHandle: session.partnerId,
+      date: session.date,
+      time: session.time,
+      mode: session.mode,
+      location: session.location,
+    }).then(async (result) => {
+      if (!result.ok) {
+        showToast(`Gagal menyimpan sesi: ${result.message ?? 'tidak diketahui'}`);
+        return;
+      }
+      const refreshed = await fetchSessions();
+      if (refreshed.ok) setSessions(refreshed.sessions);
+      showToast(`Session with ${session.partnerName} scheduled`);
+    });
   };
 
   const handleDeleteSession = (id: string) => {
-    persistSessions(sessions.filter((session) => session.id !== id));
-    showToast('Session removed');
+    if (!classesFromServer) {
+      persistSessions(sessions.filter((session) => session.id !== id));
+      showToast('Session removed');
+      return;
+    }
+    void deleteSession(id).then(async (result) => {
+      if (!result.ok) {
+        showToast(`Gagal menghapus sesi: ${result.message ?? 'tidak diketahui'}`);
+        return;
+      }
+      const refreshed = await fetchSessions();
+      if (refreshed.ok) setSessions(refreshed.sessions);
+      showToast('Session removed');
+    });
   };
 
   const handleSaveProfile = (next: StandaloneSessionUser) => {
@@ -3625,7 +3723,9 @@ export function StudyDashboard() {
               onJoinDiscord={openDiscord}
             />
           ) : null}
-          {view === 'messages' ? <MessagesView user={user} classes={classes} /> : null}
+          {view === 'messages' ? (
+            <MessagesView user={user} classes={classes} partners={partners} />
+          ) : null}
           {view === 'settings' ? (
             <SettingsView
               user={user}
