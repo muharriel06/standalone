@@ -1,0 +1,112 @@
+# Status Pekerjaan — Naufal
+
+**Branch:** `naufal/web-dashboard` (dibuat dari `frontend-v1`, tidak menyentuh `main`)
+**Commit:** 17 commit (3e381ac → c452d5b)
+**Tanggal:** 2026-12-07
+
+> Dokumen ini mencatat apa yang sudah dikerjakan, buktinya, dan apa yang belum.
+> Bagian "belum" ditulis apa adanya — jangan dianggap selesai.
+
+---
+
+## 1. Ringkasan status
+
+| Area | Status | Bukti |
+| --- | --- | --- |
+| Auth (login/registrasi) | ✅ Selesai | password salah → 400, benar → 200 |
+| Database & RLS | ✅ Selesai | anon ditolak baca `classes` (401), katalog publik (200) |
+| Kelas komunitas | ✅ Selesai | buka 201 · join 201 · review 201 · decline 204 |
+| Study partner | ✅ Selesai | 8 partner dari view `study_partners` |
+| Sesi belajar (Schedule) | ✅ Selesai | buat 201 · hapus 204 |
+| Pesan (Messages) | ✅ Selesai | kirim 201 · hapus 204 |
+| Voice Discord | ✅ Selesai | bot tersambung, role diberikan/dicabut, deep link |
+| OAuth Discord | ✅ Selesai | `auth.identities` berisi provider `discord` |
+| AI rule-based | ✅ Jalan | 6 fungsi, sesuai keputusan pemilik produk |
+| Analisis PRD | ✅ Selesai | `docs/analisis-prd-dipakai-dibuang.md` |
+| **Mobile tersambung backend** | ❌ **Belum** | masih AsyncStorage, tanpa Supabase |
+| **Voice di mobile** | ❌ **Belum** | belum ada deep link di mobile |
+
+**Audit otomatis:** 18 lulus, 0 gagal (`node scripts/audit-full.mjs`).
+
+---
+
+## 2. Yang dikerjakan, per commit
+
+| Commit | Isi |
+| --- | --- |
+| `3e381ac` | Backend Express + bot Discord (`server/`), endpoint voice |
+| `5fa3830` | Identitas user memakai `userId`, bukan nama |
+| `1e583f3` | Skema Supabase: 7 tabel, RLS, GRANT, trigger profil |
+| `bf81b6a` | Login/registrasi lewat Supabase |
+| `2ef7604` | PRD 2.9 — Supabase sebagai auth & database |
+| `1d1571b` | Kelas pindah ke Postgres |
+| `10fea3b` | Tombol Join voice memanggil backend |
+| `14bf35b` | Voice gate aktif & teruji; backend baca `.env`, bind `0.0.0.0` |
+| `5eedd6a` | Analisis PRD dipakai vs dibuang |
+| `2e8f43a` | Tutup celah keluar-voice → role tertinggal; sweeper 30 detik |
+| `b4a95e5` | Penautan Discord: OAuth + ID manual |
+| `6f5a60a` | Discord ID dibaca dari `auth.identities` |
+| `5b41ba3` | Partner dari `profiles` + view `study_partners` |
+| `87a6138` | Seed partner mematuhi FK `auth.users` |
+| `aaba4ab` | Sesi belajar & pesan ke Supabase; policy host anggota |
+| `8b65adf` | Deep link `discord://-/channels/<guild>/<channel>` |
+| `c452d5b` | Skrip audit + policy hapus pesan |
+
+---
+
+## 3. Masalah yang ditemukan & diperbaiki
+
+1. Backend tidak memuat `.env` → variabel selalu kosong (`server/src/env.js`).
+2. `app.listen(port)` hanya bind IPv6 → browser gagal "Failed to fetch".
+3. Server ID kelebihan digit → snowflake tidak valid.
+4. Server Members Intent mati → "Used disallowed intents".
+5. Role bot di bawah role target → bot tidak bisa memberi role.
+6. Policy RLS salah ambang → katalog tidak terbaca.
+7. GRANT tidak ada → semua request ditolak.
+8. Trigger profil tidak berjalan untuk user lama → backfill.
+9. Seed partner melanggar FK `auth.users`.
+10. `ON CONFLICT DO NOTHING` membuat data topik terlewat → ganti UPDATE.
+11. Host tidak bisa menambah peserta (403) → policy host.
+12. Pesan tidak bisa dihapus (403) → policy delete.
+13. Nama kontak "Mayaputri" → memakai data partner dari server.
+14. Label kelas berjalan salah tulis "Class ended".
+15. OAuth tersimpan di `auth.identities`, bukan `profiles.discord_id`.
+
+---
+
+## 4. File SQL yang dijalankan di Supabase
+
+| File | Fungsi |
+| --- | --- |
+| `schema.sql` | 7 tabel + RLS + GRANT + trigger |
+| `seed.sql` | katalog kursus |
+| `fix-policies.sql` | koreksi policy SELECT |
+| `fix-grants.sql` | GRANT untuk anon/authenticated |
+| `fix-profiles.sql` | backfill profil |
+| `partners.sql` | kolom partner + view `study_partners` |
+| `partners-seed-fixed.sql` | 8 user demo di `auth.users` |
+| `partners-seed-update.sql` | isi topik/lokasi/waktu |
+| `fix-host-members.sql` | host boleh kelola anggota |
+| `fix-messages-delete.sql` | pengirim boleh hapus pesan |
+
+---
+
+## 5. Yang belum dikerjakan
+
+1. **Mobile tersambung Supabase.** `mobile/` masih AsyncStorage; tidak ada `createClient`, tidak ada login server. Typecheck bersih, tetapi fungsinya masih lokal.
+2. **Voice di mobile.** Belum ada deep link; di web sudah jalan.
+3. **Rating partner** masih 0 — belum ada tabel review partner.
+4. **Deep link di mode demo** (tanpa backend) tetap memakai invite.
+5. **Laporan/laporan UAS** (dokumen terpisah) belum disusun.
+
+---
+
+## 6. Cara memverifikasi ulang
+
+```bash
+cd C:\Users\Naufal\standalone
+npx tsc --noEmit          # web: harus 0 error
+npm run build             # harus sukses
+cd server && npm run check
+cd ../ && node scripts/audit-full.mjs   # 18 PASS, 0 FAIL
+```
