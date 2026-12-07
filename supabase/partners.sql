@@ -35,16 +35,6 @@ where cardinality(topics) > 0;
 
 grant select on public.study_partners to anon, authenticated;
 
--- Isi data contoh supaya halaman Partners tidak kosong saat demo.
--- Hanya dijalankan bila belum ada profil dengan handle tersebut.
-insert into public.profiles (id, handle, display_name, bio, gender, learning_styles, topics, location, availability, distance_km)
-values
-  (gen_random_uuid(), 'mayaputri',   'Maya Putri',      'Suka ngulik design system bareng.',        'female', '{structured,evening}', '{Figma,"UI Design",Drawing}',  'Jakarta Selatan', 'Mon–Wed · 18.00–21.00', 2.4),
-  (gen_random_uuid(), 'rizkyad',     'Rizky Aditya',    'Fotografi jalanan, film dan digital.',      'male',   '{casual,evening}',     '{Photography,Photoshop,Lightroom}', 'Bandung', 'Tue & Thu · 19.00–22.00', 3.1),
-  (gen_random_uuid(), 'claraw',      'Clara Wijaya',    'Content strategy dan branding.',           'female', '{discussion,morning}', '{Instagram Marketing,"Content Strategy",Figma}', 'Jakarta Selatan', 'Weekend · 09.00–12.00', 1.8),
-  (gen_random_uuid(), 'bagasp',      'Bagas Pratama',   'Belajar bahasa tiap minggu, konsisten.',   'male',   '{structured,morning}', '{Spanish,English,Drawing}', 'Yogyakarta', 'Wed & Fri · 17.00–20.00', 4.2),
-  (gen_random_uuid(), 'nadias',      'Nadia Salsabila', 'Speaking circle dan fotografi.',           'female', '{discussion,evening}', '{Spanish,Photography}', 'Surabaya', 'Daily · 20.00–22.00', 5.5),
-  (gen_random_uuid(), 'kevintan',    'Kevin Tan',       'Photoshop, drawing, dan Figma.',           'male',   '{casual,"deep-focus"}', '{Photoshop,Drawing,Figma}', 'Jakarta Pusat', 'Mon & Thu · 18.30–21.30', 6.3),
-  (gen_random_uuid(), 'sintam',      'Sinta Maharani',  'Illustrasi dan konten visual.',            'female', '{casual,morning}',     '{Drawing,"Instagram Marketing"}', 'Bandung', 'Tue & Sat · 10.00–13.00', 2.9),
-  (gen_random_uuid(), 'dimass',      'Dimas Saputra',   'Figma, foto, dan retouch.',               'male',   '{structured,"deep-focus"}', '{Figma,Photoshop,Photography}', 'Jakarta Selatan', 'Thu–Sat · 19.00–22.00', 1.2)
-on conflict (handle) do nothing;
+-- Isi data contoh dipisah ke partners-seed-fixed.sql, karena profiles.id
+-- mereferensikan auth.users(id) sehingga perlu membuat user demo lebih dulu.
+-- Jalankan supabase/partners-seed-fixed.sql setelah file ini.
