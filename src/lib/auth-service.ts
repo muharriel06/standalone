@@ -45,6 +45,14 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
   const authUser = sessionData.session?.user;
   if (!authUser) return null;
 
+  // Discord ID bisa datang dari dua tempat:
+  //  1. profiles.discord_id (penautan manual / hasil sinkronisasi)
+  //  2. auth.identities (hasil OAuth lewat Supabase)
+  const oauthDiscordId = (authUser.identities ?? [])
+    .filter((identity) => identity.provider === 'discord')
+    .map((identity) => identity.identity_data?.provider_id)
+    .find((value): value is string => typeof value === 'string' && value.length > 0);
+
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('id, handle, display_name, bio, gender, learning_styles, discord_id')
@@ -54,6 +62,14 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
   if (error) throw new Error(error.message);
 
   const row = profile as ProfileRow | null;
+
+  // Sinkronkan sekali: bila OAuth punya Discord ID tetapi kolom profil kosong,
+  // isi otomatis supaya backend voice bisa memakainya.
+  const resolvedDiscordId = row?.discord_id ?? oauthDiscordId ?? undefined;
+  if (!row?.discord_id && oauthDiscordId) {
+    await supabase.from('profiles').update({ discord_id: oauthDiscordId }).eq('id', authUser.id);
+  }
+
   const handle = row?.handle ? `@${row.handle}` : `@${slugifyUser(authUser.email ?? authUser.id)}`;
 
   const user: StandaloneSessionUser = {
@@ -66,7 +82,7 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
     learningStyles: (row?.learning_styles ?? []).filter((style): style is StandaloneLearningStyle =>
       LEARNING_STYLES.includes(style as StandaloneLearningStyle)
     ),
-    discordId: row?.discord_id ?? undefined,
+    discordId: resolvedDiscordId,
   };
 
   setSessionUser(user);

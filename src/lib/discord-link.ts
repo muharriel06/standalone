@@ -106,6 +106,12 @@ export async function linkDiscordViaOAuth(): Promise<LinkResult> {
           'Manual linking belum aktif: Supabase → Authentication → Sign In / Providers → "Allow manual linking".',
       };
     }
+    if (error.message.toLowerCase().includes('already') || error.message.includes('identity_already_exists')) {
+      return {
+        ok: false,
+        message: 'Akun Discord-mu sudah tertaut ke profil ini. Tidak perlu menghubungkan ulang.',
+      };
+    }
     return { ok: false, message: error.message };
   }
 
