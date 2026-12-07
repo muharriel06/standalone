@@ -34,6 +34,9 @@ app.get('/api/health', (req, res) => {
     ok: true,
     discord: discordStatus(),
     channels: Object.keys(config.discord.channels),
+    // Dipakai frontend untuk deep link ke channel, tanpa menggandakan konfigurasi.
+    guildId: config.discord.guildId || null,
+    channelIds: config.discord.channels,
   });
 });
 

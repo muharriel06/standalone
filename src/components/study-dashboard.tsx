@@ -44,7 +44,14 @@ import {
 } from '@/lib/auth-session';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { saveProfile } from '@/lib/auth-service';
-import { isVoiceApiConfigured, joinVoice } from '@/lib/voice-service';
+import {
+  discordChannelUrl,
+  discordWebChannelUrl,
+  fetchVoiceStatus,
+  isVoiceApiConfigured,
+  joinVoice,
+  type VoiceStatus,
+} from '@/lib/voice-service';
 import { fetchPartners } from '@/lib/partner-service';
 import {
   createSession,
@@ -3259,6 +3266,7 @@ export function StudyDashboard() {
   const [partners, setPartners] = useState<StudyPartner[]>(PARTNERS);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [discordMessage, setDiscordMessage] = useState<string | null>(null);
+  const [voiceInfo, setVoiceInfo] = useState<VoiceStatus | null>(null);
   const [classModalOpen, setClassModalOpen] = useState(false);
   const [classDetailTarget, setClassDetailTarget] = useState<CommunityClass | null>(null);
   const [reviewTarget, setReviewTarget] = useState<CommunityClass | null>(null);
@@ -3312,6 +3320,9 @@ export function StudyDashboard() {
 
     if (isSupabaseConfigured()) {
       void loadClassesFromServer();
+      if (isVoiceApiConfigured()) {
+        void fetchVoiceStatus().then(setVoiceInfo);
+      }
       void fetchSessions().then((result) => {
         if (result.ok) setSessions(result.sessions);
       });
@@ -3362,12 +3373,37 @@ export function StudyDashboard() {
     return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
   };
 
+  // Membuka Discord. Bila ID server & channel diketahui, pakai deep link agar
+  // user langsung masuk ke voice channel yang benar, bukan halaman undangan.
+  const openDiscordApp = (channelLabel: string) => {
+    const fallback = STANDALONE_DISCORD.inviteUrl;
+
+    if (!voiceInfo?.guildId) {
+      window.open(fallback, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const channelId = voiceInfo.channelIds?.[channelLabel];
+    if (!channelId) {
+      window.open(fallback, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    // Coba aplikasi desktop dulu; kalau tidak terpasang, buka versi web.
+    const appUrl = discordChannelUrl(voiceInfo.guildId, channelId);
+    const webUrl = discordWebChannelUrl(voiceInfo.guildId, channelId);
+    window.location.href = appUrl;
+    window.setTimeout(() => {
+      window.open(webUrl, '_blank', 'noopener,noreferrer');
+    }, 700);
+  };
+
   const openDiscord = async (channel: string) => {
     const label = channel || 'General Study';
 
     if (!isVoiceApiConfigured()) {
-      window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
-      showToast(`Membuka Discord — akses voice belum terkunci otomatis`);
+      openDiscordApp(label);
+      showToast('Membuka Discord — akses voice belum terkunci otomatis');
       return;
     }
 
@@ -3377,13 +3413,13 @@ export function StudyDashboard() {
 
     if (result.ok) {
       showToast(`Akses #${label} dibuka sampai ${formatExpiry(result.expiresAt)}`);
-      window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
+      openDiscordApp(label);
       return;
     }
 
     // Bot belum siap / akun Discord belum tertaut: buka Discord manual, tapi
     // katakan terus terang bahwa penguncian belum aktif.
-    window.open(STANDALONE_DISCORD.inviteUrl, '_blank', 'noopener,noreferrer');
+    openDiscordApp(label);
     showToast(`Discord dibuka tanpa penguncian: ${result.message ?? 'backend belum siap'}`);
   };
 

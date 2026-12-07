@@ -16,6 +16,9 @@ export type VoiceStatus = {
   ready: boolean;
   reason?: string;
   channels?: string[];
+  // Untuk deep link: server & channel ID hasil pemetaan nama -> ID.
+  guildId?: string;
+  channelIds?: Record<string, string>;
 };
 
 export type VoiceJoinResult = {
@@ -52,9 +55,16 @@ export async function fetchVoiceStatus(): Promise<VoiceStatus> {
     return { ok: false, ready: false, reason: 'VITE_VOICE_API_URL belum diisi' };
   }
   try {
-    const { status, body } = await call<{ status: number; body: { ok?: boolean; discord?: { ready?: boolean; reason?: string }; channels?: string[] } }>(
-      '/api/health'
-    );
+    const { status, body } = await call<{
+      status: number;
+      body: {
+        ok?: boolean;
+        discord?: { ready?: boolean; reason?: string };
+        channels?: string[];
+        guildId?: string;
+        channelIds?: Record<string, string>;
+      };
+    }>('/api/health');
     if (status !== 200) {
       return { ok: false, ready: false, reason: `backend menjawab HTTP ${status}` };
     }
@@ -63,10 +73,22 @@ export async function fetchVoiceStatus(): Promise<VoiceStatus> {
       ready: Boolean(body?.discord?.ready),
       reason: body?.discord?.reason ?? undefined,
       channels: body?.channels ?? [],
+      guildId: body?.guildId,
+      channelIds: body?.channelIds,
     };
   } catch (error) {
     return { ok: false, ready: false, reason: (error as Error).message };
   }
+}
+
+// Deep link Discord: membuka aplikasi Discord langsung di voice channel.
+// Format resmi Discord: discord://-/channels/<guild>/<channel>
+export function discordChannelUrl(guildId: string, channelId: string): string {
+  return `discord://-/channels/${guildId}/${channelId}`;
+}
+
+export function discordWebChannelUrl(guildId: string, channelId: string): string {
+  return `https://discord.com/channels/${guildId}/${channelId}`;
 }
 
 export async function joinVoice(
