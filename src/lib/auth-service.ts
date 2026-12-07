@@ -25,6 +25,7 @@ type ProfileRow = {
   bio: string | null;
   gender: string | null;
   learning_styles: string[] | null;
+  discord_id: string | null;
 };
 
 const LEARNING_STYLES: StandaloneLearningStyle[] = [
@@ -46,7 +47,7 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
 
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('id, handle, display_name, bio, gender, learning_styles')
+    .select('id, handle, display_name, bio, gender, learning_styles, discord_id')
     .eq('id', authUser.id)
     .maybeSingle();
 
@@ -65,6 +66,7 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
     learningStyles: (row?.learning_styles ?? []).filter((style): style is StandaloneLearningStyle =>
       LEARNING_STYLES.includes(style as StandaloneLearningStyle)
     ),
+    discordId: row?.discord_id ?? undefined,
   };
 
   setSessionUser(user);

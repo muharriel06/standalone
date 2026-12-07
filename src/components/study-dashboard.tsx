@@ -1477,7 +1477,7 @@ function ClassDetailModal({
   const date = formatSessionDate(cls.date);
   const state = classJoinState(cls);
   const completed = classIsCompleted(cls);
-  const status = completed ? 'Completed' : state.label;
+  const status = completed ? 'Completed' : classHasStarted(cls) ? 'Sedang berlangsung' : state.label;
   const place = cls.mode === 'Online' ? `#${cls.channel} on Discord` : cls.location;
   const rating = classReviewStats(cls);
   const myReview = findUserReview(cls, userName);

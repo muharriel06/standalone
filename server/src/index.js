@@ -1,3 +1,4 @@
+import './env.js';
 import express from 'express';
 import { config, channelIdFor, discordReady } from './config.js';
 import {

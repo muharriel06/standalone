@@ -3,7 +3,7 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 3.0\
+**Versi:** 3.1\
 **Update terakhir:** 2026-12-07\
 **Status:** Living document\
 **Deployment:** SPA di Vercel (Hobby) + Supabase (auth & data kelas) + backend Discord (Railway, belum aktif)
@@ -15,6 +15,13 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **3.1 — 2026-12-07**
+  - **Voice gate aktif dan teruji.** Bot Discord tersambung ke server; `@everyone` ditolak Connect di Lounge, Study Room 1, dan Study Room 2, sehingga pintu masuk hanya lewat web. API memberi role `Standalone Voice` sebelum membuka Discord dan mencabutnya saat sesi selesai.
+  - **`discord_id` dibaca dari profil** saat login, sehingga tombol Join voice mengirim identitas Discord yang benar.
+  - **Label status kelas diperbaiki.** Kelas yang sedang berjalan tidak lagi berlabel "Class ended"; statusnya "Sedang berlangsung".
+  - **Backend memuat `.env` sendiri** (`server/src/env.js`) — sebelumnya variabel tidak pernah terbaca.
+  - **Backend bind `0.0.0.0`** agar browser bisa menghubungi `localhost`.
 
 - **3.0 — 2026-12-07**
   - **Tombol Join voice tersambung ke backend Discord.** `src/lib/voice-service.ts` memanggil `POST /api/voice/join` sebelum membuka Discord. Bila bot belum siap atau akun Discord belum ditautkan, Discord tetap dibuka manual tetapi UI menyatakan terus terang bahwa penguncian belum aktif.
