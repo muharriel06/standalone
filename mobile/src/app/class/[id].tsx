@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
+import { VoiceRoomCard } from '@/components/voice-room';
 import {
   Avatar,
   Button,
@@ -13,13 +14,14 @@ import {
   ProgressBar,
   Stars,
 } from '@/components/ui';
-import { STANDALONE_DISCORD } from '@/data/study-seed';
 import {
   classHasStarted,
   classIsCompleted,
   classJoinState,
   classReviewStats,
+  classWeekComplete,
   classWeekProgress,
+  displayNameFor,
   findUserReview,
   formatLongDate,
   isWeeklyMember,
@@ -51,16 +53,21 @@ export default function ClassDetailScreen() {
     );
   }
 
-  const joined = isWeeklyMember(cls, user.name);
+  const joined = isWeeklyMember(cls, user.userId);
   const joinState = classJoinState(cls);
   const started = classHasStarted(cls);
   const completed = classIsCompleted(cls);
   const seatsLeft = Math.max(0, cls.seats - cls.participants.length);
   const stats = classReviewStats(cls);
-  const myReview = findUserReview(cls, user.name);
+  const myReview = findUserReview(cls, user.userId);
   const progress = classWeekProgress(cls);
   const canJoin = !joined && joinState.open && seatsLeft > 0;
-  const canReview = completed && cls.participants.includes(user.name) && !myReview;
+  const canReview = completed && cls.participants.includes(user.userId) && !myReview;
+  const isHost =
+    cls.hostId === user.userId ||
+    cls.hostHandle === user.handle ||
+    cls.hostHandle === `@${user.userId}`;
+  const canRestart = isHost && (completed || classWeekComplete(cls));
 
   const handleJoin = () => {
     joinClass(cls);
@@ -139,14 +146,6 @@ export default function ClassDetailScreen() {
               onPress={() => declineClass(cls)}
             />
           ) : null}
-          {cls.mode === 'Online' ? (
-            <Button
-              label="Join voice"
-              variant="blue"
-              icon="mic"
-              onPress={() => Linking.openURL(STANDALONE_DISCORD.inviteUrl)}
-            />
-          ) : null}
           {canReview ? (
             <Button
               label="Beri review"
@@ -158,9 +157,13 @@ export default function ClassDetailScreen() {
         </View>
 
         {!canJoin && !joined ? (
-          <Text style={styles.closedNote}>{joinState.label} · enroll minimal 24 jam sebelum kelas.</Text>
+          <Text style={styles.closedNote}>{seatsLeft === 0 ? 'Kelas sudah penuh.' : joinState.label} · enroll minimal 24 jam sebelum kelas.</Text>
         ) : null}
       </Card>
+
+      {cls.mode === 'Online' && cls.channel ? (
+        <VoiceRoomCard channelLabel={cls.channel} />
+      ) : null}
 
       <Card>
         <View style={styles.progressHead}>
@@ -175,7 +178,7 @@ export default function ClassDetailScreen() {
             ? 'Minggu selesai — buka minggu baru untuk lanjut.'
             : 'Siklus kelas berjalan selama 7 hari.'}
         </Text>
-        {joined ? (
+        {canRestart ? (
           <View style={{ marginTop: spacing.md }}>
             <Button
               label="Buka minggu baru"
@@ -191,14 +194,14 @@ export default function ClassDetailScreen() {
       <Card>
         <Text style={styles.sectionTitle}>Participants</Text>
         <View style={styles.participants}>
-          {cls.participants.map((name) => (
-            <View key={name} style={styles.participant}>
-              <Avatar name={name} size={36} />
+          {cls.participants.map((userId) => (
+            <View key={userId} style={styles.participant}>
+              <Avatar name={displayNameFor(userId)} size={36} />
               <Text
                 numberOfLines={1}
-                style={[styles.participantName, name === user.name && styles.me]}
+                style={[styles.participantName, userId === user.userId && styles.me]}
               >
-                {name}
+                {displayNameFor(userId)}
               </Text>
             </View>
           ))}
@@ -210,7 +213,7 @@ export default function ClassDetailScreen() {
           <Text style={styles.sectionTitle}>Reviews</Text>
           <View style={{ gap: spacing.md, marginTop: spacing.md }}>
             {cls.reviews.map((review, index) => (
-              <View key={`${review.userName}-${index}`} style={styles.review}>
+              <View key={`${review.userId}-${index}`} style={styles.review}>
                 <Avatar name={review.userName} size={32} />
                 <View style={{ flex: 1 }}>
                   <View style={styles.reviewHead}>
@@ -233,7 +236,7 @@ export default function ClassDetailScreen() {
         onPress={() =>
           router.push({
             pathname: '/schedule-session',
-            params: { partnerName: cls.hostName, topic: cls.topic },
+            params: { partnerId: cls.hostId, partnerName: cls.hostName, topic: cls.topic },
           })
         }
       />

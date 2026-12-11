@@ -43,7 +43,7 @@ import {
   type StandaloneSessionUser,
 } from '@/lib/auth-session';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { saveProfile } from '@/lib/auth-service';
+import { restoreSession, saveProfile, signOut } from '@/lib/auth-service';
 import {
   discordChannelUrl,
   discordWebChannelUrl,
@@ -466,14 +466,16 @@ function MobileTopBar({
   return (
     <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-black/5 bg-[#f5f5f5]/90 px-4 py-3 backdrop-blur-md md:hidden">
       <div className="flex min-w-0 items-center gap-2.5">
-        <img src="/logo-mark.png" alt="Standalone" className="h-7 w-7 shrink-0 object-contain" />
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#0c0c0c] shadow-[0_2px_8px_rgba(0,0,0,0.12)]">
+          <img src="/logo-mark.png" alt="Standalone" className="h-5 w-5 object-contain" />
+        </span>
         <span className="truncate text-sm font-semibold tracking-tight text-[#111]">{title}</span>
       </div>
       <button
         type="button"
         onClick={onLogout}
         aria-label="Log out"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-zinc-500 shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition-colors hover:text-[#111]"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-zinc-500 shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition-colors hover:text-[#111]"
       >
         <LogOut className="h-[18px] w-[18px]" />
       </button>
@@ -491,7 +493,7 @@ function MobileNav({
   onSelect: (view: ViewId) => void;
 }) {
   return (
-    <nav className="fixed inset-x-3 bottom-3 z-40 flex items-stretch justify-between gap-0.5 rounded-[24px] bg-[#0c0c0c] px-1.5 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.5)] md:hidden">
+    <nav className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-stretch justify-between gap-0.5 rounded-[24px] bg-[#0c0c0c] px-1.5 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.5)] md:hidden">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = activeView === item.id;
@@ -604,7 +606,7 @@ function WeatherWidget() {
         </div>
         <CloudSun className="h-9 w-9 text-white/95" />
       </div>
-      <div className="relative mt-3 flex items-center gap-2.5 text-[10px] text-white/80">
+      <div className="relative mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-white/80">
         <span className="flex items-center gap-1">
           <Droplets className="h-3 w-3" />
           64%
@@ -796,7 +798,7 @@ function DashboardView({
           onBlur={() => setHeroHovered(false)}
         >
           <div
-            className={cn('relative z-10 pr-24 sm:pr-0', activeHero.kind === 'greeting' ? '' : 'invisible')}
+            className={cn('relative z-10 pr-36 sm:pr-0', activeHero.kind === 'greeting' ? '' : 'invisible')}
             aria-hidden={activeHero.kind !== 'greeting'}
           >
             <p className="inline-flex items-center rounded-full border border-white/70 bg-white/50 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-500 shadow-[0_2px_10px_rgba(0,0,0,0.04)] backdrop-blur-md">
@@ -823,7 +825,7 @@ function DashboardView({
               </div>
               <Mascot
                 name={user.name}
-                className="pointer-events-none absolute -bottom-2 right-4 h-[130px] w-[130px] rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.2)] ring-4 ring-white/50 sm:right-8 sm:h-[150px] sm:w-[150px]"
+                className="pointer-events-none absolute -bottom-2 right-3 h-[104px] w-[104px] rounded-full shadow-[0_14px_34px_rgba(0,0,0,0.2)] ring-4 ring-white/50 sm:right-8 sm:h-[150px] sm:w-[150px]"
               />
             </>
           ) : (
@@ -994,7 +996,7 @@ function DashboardView({
         {/* Courses */}
         <section className="flex min-h-0 flex-1 flex-col">
           <h2 className="shrink-0 text-[20px] font-bold tracking-tight text-[#111]">Courses</h2>
-          <div className="mt-3 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1 text-[13px]">
+          <div className="no-scrollbar mt-3 flex shrink-0 flex-nowrap items-center gap-x-4 overflow-x-auto pb-1 text-[12px] sm:gap-x-6 sm:text-[13px]">
             {(
               [
                 ['all', 'All Courses'],
@@ -1008,7 +1010,7 @@ function DashboardView({
                 type="button"
                 onClick={() => setTab(id)}
                 className={cn(
-                  'pb-1.5 transition-colors',
+                  'shrink-0 pb-1.5 transition-colors',
                   tab === id
                     ? 'border-b-2 border-[#111] font-semibold text-[#111]'
                     : 'text-zinc-400 hover:text-zinc-600'
@@ -2306,6 +2308,7 @@ function CoursesView({
   onReview,
   onDeclineClass,
   onBrowseClasses,
+  voiceBusy = null,
 }: {
   classes: CommunityClass[];
   userName: string;
@@ -2335,6 +2338,7 @@ function CoursesView({
           cls={cls}
           userName={userName}
           allowVoice
+          voiceBusy={voiceBusy}
           onJoin={() => undefined}
           onJoinDiscord={onJoinDiscord}
           onDetail={onDetail}
@@ -2489,7 +2493,7 @@ function ScheduleView({
             return (
               <div
                 key={session.id}
-                className="flex items-center gap-4 rounded-[20px] bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                className="flex flex-wrap items-center gap-3 rounded-[20px] bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)] sm:flex-nowrap sm:gap-4"
               >
                 <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#111] text-white">
                   <span className="text-[9px] tracking-wider text-white/60">{date.weekday}</span>
@@ -2522,24 +2526,26 @@ function ScheduleView({
                     </span>
                   </div>
                 </div>
-                {session.mode === 'Online' ? (
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  {session.mode === 'Online' ? (
+                    <button
+                      type="button"
+                      onClick={() => onJoinDiscord(session.location)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#5865F2] px-3 py-1.5 text-[10px] font-semibold text-white transition-opacity hover:opacity-85"
+                    >
+                      <Mic className="h-3.5 w-3.5" />
+                      Join voice
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => onJoinDiscord(session.location)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#5865F2] px-3 py-1.5 text-[10px] font-semibold text-white transition-opacity hover:opacity-85"
+                    onClick={() => onDelete(session.id)}
+                    aria-label="Delete session"
+                    className="rounded-full p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-[#111]"
                   >
-                    <Mic className="h-3.5 w-3.5" />
-                    Join voice
+                    <Trash2 className="h-4 w-4" />
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => onDelete(session.id)}
-                  aria-label="Delete session"
-                  className="rounded-full p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-[#111]"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                </div>
               </div>
             );
           })
@@ -2658,11 +2664,7 @@ function MessagesView({
     };
   }, [active?.id]);
 
-  const messages = active
-    ? serverChat
-      ? threads[active.id] ?? []
-      : threads[active.id] ?? []
-    : [];
+  const messages = active ? threads[active.id] ?? [] : [];
 
   const handleSendMessage = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2833,6 +2835,9 @@ function SettingsView({
   const [name, setName] = useState(user.name);
   const [handle, setHandle] = useState(user.handle);
   const [bio, setBio] = useState(user.bio);
+  const [topicsText, setTopicsText] = useState((user.topics ?? []).join(', '));
+  const [location, setLocation] = useState(user.location ?? '');
+  const [availability, setAvailability] = useState(user.availability ?? '');
   const [gender, setGender] = useState<StandaloneGender>(user.gender ?? 'male');
   const [learningStyles, setLearningStyles] = useState<StandaloneLearningStyle[]>(
     user.learningStyles ?? []
@@ -2851,6 +2856,16 @@ function SettingsView({
       ...user,
       gender,
       learningStyles,
+      topics: Array.from(
+        new Set(
+          topicsText
+            .split(',')
+            .map((topic) => topic.trim())
+            .filter(Boolean)
+        )
+      ),
+      location: location.trim(),
+      availability: availability.trim(),
       name: name.trim() || user.name,
       handle: handle.trim() || user.handle,
       bio: bio.trim(),
@@ -2906,6 +2921,44 @@ function SettingsView({
             className="w-full resize-none rounded-xl border border-zinc-200 px-4 py-3 text-sm outline-none focus:border-[#111]/40"
           />
         </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-[11px] font-medium text-zinc-500">Topik belajar</span>
+          <input
+            value={topicsText}
+            onChange={(event) => setTopicsText(event.target.value)}
+            placeholder="Figma, UI Design, Spanish"
+            className="h-11 w-full rounded-xl border border-zinc-200 px-4 text-sm outline-none focus:border-[#111]/40"
+          />
+          <p className="mt-1.5 text-[11px] text-zinc-400">
+            Pisahkan dengan koma. Kamu muncul di daftar study partner saat punya minimal satu
+            topik.
+          </p>
+        </label>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-medium text-zinc-500">Lokasi</span>
+            <input
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="Kemang, Jakarta"
+              className="h-11 w-full rounded-xl border border-zinc-200 px-4 text-sm outline-none focus:border-[#111]/40"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-medium text-zinc-500">
+              Waktu tersedia
+            </span>
+            <input
+              value={availability}
+              onChange={(event) => setAvailability(event.target.value)}
+              placeholder="Weekday evenings"
+              className="h-11 w-full rounded-xl border border-zinc-200 px-4 text-sm outline-none focus:border-[#111]/40"
+            />
+          </label>
+        </div>
 
         <div>
           <span className="mb-1.5 block text-[11px] font-medium text-zinc-500">Karakter avatar</span>
@@ -3097,9 +3150,9 @@ function ScheduleModal({
   onClose: () => void;
   onSave: (session: StudySession) => void;
 }) {
-  const options = partners.length > 0 ? partners : PARTNERS;
-  const [partnerId, setPartnerId] = useState(target.partner?.id ?? options[0].id);
-  const [topic, setTopic] = useState(target.topic || (options[0].topics[0] ?? ''));
+  const options = partners;
+  const [partnerId, setPartnerId] = useState(target.partner?.id ?? options[0]?.id ?? '');
+  const [topic, setTopic] = useState(target.topic || (options[0]?.topics[0] ?? ''));
   const [date, setDate] = useState(() => toLocalISODate());
   const [time, setTime] = useState('19:00');
   const room = target.partner ? PARTNER_ROOM[target.partner.id] : undefined;
@@ -3109,9 +3162,32 @@ function ScheduleModal({
 
   const selectedPartner = options.find((partner) => partner.id === partnerId) ?? options[0];
   const topicOptions = useMemo(
-    () => Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics])),
+    () =>
+      selectedPartner
+        ? Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics]))
+        : topic
+          ? [topic]
+          : [],
     [topic, selectedPartner]
   );
+
+  if (!selectedPartner) {
+    return (
+      <ModalShell onClose={onClose} label="Atur sesi">
+        <h2 className="text-lg font-bold text-[#111]">No study partners yet</h2>
+        <p className="mt-1 text-[12px] text-zinc-500">
+          Partners appear here once users add learning topics to their profile.
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 inline-flex items-center rounded-full bg-[#111] px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-80"
+        >
+          Close
+        </button>
+      </ModalShell>
+    );
+  }
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -3143,14 +3219,14 @@ function ScheduleModal({
               onChange={(event) => {
                 const id = event.target.value;
                 setPartnerId(id);
-                const nextPartner = PARTNERS.find((partner) => partner.id === id);
+                const nextPartner = options.find((partner) => partner.id === id);
                 const nextRoom = PARTNER_ROOM[id];
                 setChannel(nextRoom?.channel ?? STANDALONE_DISCORD.channels[0]);
                 if (nextPartner) setLocation(nextPartner.location);
               }}
               className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-[#111]/40"
             >
-              {PARTNERS.map((partner) => (
+              {options.map((partner) => (
                 <option key={partner.id} value={partner.id}>
                   {partner.name} · {partner.location}
                 </option>
@@ -3277,59 +3353,80 @@ export function StudyDashboard() {
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    const session = getSessionUser();
-    if (!session) {
-      navigate('/login', { replace: true });
-      return;
-    }
-    setUser(session);
-    try {
-      const raw = localStorage.getItem(SESSIONS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StudySession[];
-        if (Array.isArray(parsed)) setSessions(parsed);
-      }
-      if (!isSupabaseConfigured()) {
-        const rawClasses = localStorage.getItem(CLASSES_KEY);
-        if (rawClasses) {
-          const parsed = JSON.parse(rawClasses) as CommunityClass[];
-          if (Array.isArray(parsed)) {
-            const seedById = new Map(INITIAL_CLASSES.map((item) => [item.id, item] as const));
-            const merged: CommunityClass[] = parsed.map((item) => {
-              const seed = seedById.get(item.id);
-              const weeklyMembers =
-                item.weeklyMembers ?? seed?.weeklyMembers ?? item.participants;
-              return {
-                ...item,
-                cycleStartedAt: item.cycleStartedAt ?? seed?.cycleStartedAt,
-                weeklyMembers,
-                participants: Array.from(new Set([...item.participants, ...weeklyMembers])),
-              };
-            });
-            INITIAL_CLASSES.forEach((item) => {
-              if (!merged.some((existing) => existing.id === item.id)) merged.push(item);
-            });
-            setClasses(merged);
-          }
+    let active = true;
+
+    const boot = async () => {
+      let session = getSessionUser();
+      if (!session && isSupabaseConfigured()) {
+        try {
+          session = await restoreSession();
+        } catch {
+          session = null;
         }
       }
-    } catch {
-      // Ignore storage errors
-    }
-    setAuthChecked(true);
-
-    if (isSupabaseConfigured()) {
-      void loadClassesFromServer();
-      if (isVoiceApiConfigured()) {
-        void fetchVoiceStatus().then(setVoiceInfo);
+      if (!active) return;
+      if (!session) {
+        navigate('/login', { replace: true });
+        return;
       }
-      void fetchSessions().then((result) => {
-        if (result.ok) setSessions(result.sessions);
-      });
-      void fetchPartners().then((result) => {
-        if (result.ok && result.partners.length > 0) setPartners(result.partners);
-      });
-    }
+
+      setUser(session);
+      try {
+        const raw = localStorage.getItem(SESSIONS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as StudySession[];
+          if (Array.isArray(parsed)) setSessions(parsed);
+        }
+        if (!isSupabaseConfigured()) {
+          const rawClasses = localStorage.getItem(CLASSES_KEY);
+          if (rawClasses) {
+            const parsed = JSON.parse(rawClasses) as CommunityClass[];
+            if (Array.isArray(parsed)) {
+              const seedById = new Map(INITIAL_CLASSES.map((item) => [item.id, item] as const));
+              const merged: CommunityClass[] = parsed.map((item) => {
+                const seed = seedById.get(item.id);
+                const weeklyMembers =
+                  item.weeklyMembers ?? seed?.weeklyMembers ?? item.participants;
+                return {
+                  ...item,
+                  cycleStartedAt: item.cycleStartedAt ?? seed?.cycleStartedAt,
+                  weeklyMembers,
+                  participants: Array.from(new Set([...item.participants, ...weeklyMembers])),
+                };
+              });
+              INITIAL_CLASSES.forEach((item) => {
+                if (!merged.some((existing) => existing.id === item.id)) merged.push(item);
+              });
+              setClasses(merged);
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      if (!active) return;
+      setAuthChecked(true);
+
+      if (isSupabaseConfigured()) {
+        void loadClassesFromServer();
+        if (isVoiceApiConfigured()) {
+          void fetchVoiceStatus().then((info) => {
+            if (active) setVoiceInfo(info);
+          });
+        }
+        void fetchSessions().then((result) => {
+          if (active && result.ok) setSessions(result.sessions);
+        });
+        void fetchPartners().then((result) => {
+          if (active && result.ok) setPartners(result.partners);
+        });
+      }
+    };
+
+    void boot();
+    return () => {
+      active = false;
+    };
   }, [navigate]);
 
   const loadClassesFromServer = async () => {
@@ -3601,7 +3698,10 @@ export function StudyDashboard() {
 
     void createSession({
       topic: session.topic,
-      partnerHandle: session.partnerId,
+      partnerHandle:
+        (partners.find((partner) => partner.id === session.partnerId) ??
+          PARTNERS.find((partner) => partner.id === session.partnerId))?.handle ??
+        session.partnerId,
       date: session.date,
       time: session.time,
       mode: session.mode,
@@ -3683,8 +3783,17 @@ export function StudyDashboard() {
 
   const handleLogout = () => {
     clearSessionUser();
+    try {
+      localStorage.removeItem(SESSIONS_KEY);
+      localStorage.removeItem(CLASSES_KEY);
+    } catch {}
+    void signOut();
     navigate('/');
   };
+
+  useEffect(() => {
+    if (authChecked && !user) navigate('/login', { replace: true });
+  }, [authChecked, navigate, user]);
 
   if (!authChecked || !user) {
     return (
@@ -3710,7 +3819,7 @@ export function StudyDashboard() {
 
       <main
         className={cn(
-          'min-h-screen pb-24 pr-4 pt-16 md:pb-8 md:pl-[104px] md:pr-6 md:pt-6',
+          'min-h-screen px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-16 md:px-0 md:pb-8 md:pl-[104px] md:pr-6 md:pt-6',
           view === 'dashboard' && 'xl:h-screen xl:min-h-0 xl:pb-3 xl:pt-3'
         )}
       >
@@ -3825,7 +3934,7 @@ export function StudyDashboard() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-24 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-[#111] px-4 py-2.5 text-[11px] font-medium text-white shadow-xl md:bottom-6"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-[70] -translate-x-1/2 rounded-full bg-[#111] px-4 py-2.5 text-[11px] font-medium text-white shadow-xl md:bottom-6"
         >
           {toast}
         </div>

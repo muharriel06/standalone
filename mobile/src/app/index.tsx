@@ -1,142 +1,222 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
+  Animated,
+  Image,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/ui';
-import { DEFAULT_USER } from '@/lib/models';
 import { useStore } from '@/lib/store';
-import { colors, radius, shadow, spacing } from '@/lib/theme';
+import { radius } from '@/lib/theme';
 
-export default function LoginScreen() {
-  const { user, signIn } = useStore();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
+const LOGO = require('../../assets/images/logo-full.png');
+const MARK = require('../../assets/images/logo-mark.png');
+
+const PARALLAX_SKY =
+  'https://cdn.21st.dev/assets/mirror/a4/a43f4eae3459c461345ee676f12d6e1ddca65e8a5279a5af00d475b17ff83aea.webp';
+const PARALLAX_MOUNTAINS =
+  'https://cdn.21st.dev/assets/mirror/50/50ca6a0d36d2780bfcb469d6db7eaec0be7e0d2961ba69a63d2a1473b040338d.webp';
+const PARALLAX_RIDGE =
+  'https://cdn.21st.dev/assets/mirror/e1/e1c8137b5f971c3b3ec1a0f9e79b9c17018767005f844a10082b890472afecfb.webp';
+
+const FIVE_FOUNDATIONS = [
+  {
+    step: '01',
+    name: 'Learn',
+    description:
+      'Menjelajahi kursus dan topik yang ingin kamu kuasai, dari bahasa hingga skill kreatif.',
+  },
+  {
+    step: '02',
+    name: 'Match',
+    description:
+      'Menemukan study partner dengan minat dan lokasi yang sama lewat pencarian topik.',
+  },
+  {
+    step: '03',
+    name: 'Schedule',
+    description:
+      'Mengatur sesi belajar bersama—online atau offline—agar tetap konsisten tiap minggu.',
+  },
+  {
+    step: '04',
+    name: 'Connect',
+    description:
+      'Berdiskusi, bertukar progres, dan saling menjaga semangat dengan partner belajarmu.',
+  },
+  {
+    step: '05',
+    name: 'Grow',
+    description:
+      'Melacak jam belajar, menyelesaikan kursus, dan merayakan kemajuan dari waktu ke waktu.',
+  },
+] as const;
+
+export default function LandingScreen() {
+  const { user, signInDemo } = useStore();
+  const [busy, setBusy] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [scrollY] = useState(() => new Animated.Value(0));
 
   if (user) {
     return <Redirect href="/(tabs)/dashboard" />;
   }
 
-  const handleSignIn = () => {
-    const trimmed = name.trim();
-    if (trimmed.length < 2) {
-      setError('Nama minimal 2 karakter.');
-      return;
-    }
-    setError(null);
-    const handle = `@${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'learner'}`;
-    signIn({
-      ...DEFAULT_USER,
-      name: trimmed,
-      handle,
-      email: email.trim() || `${handle.replace('@', '')}@standalone.com`,
-    });
+  const startDemo = async () => {
+    setBusy(true);
+    await signInDemo();
+    setBusy(false);
     router.replace('/(tabs)/dashboard');
   };
 
-  const useDemo = () => {
-    setName(DEFAULT_USER.name);
-    setEmail(DEFAULT_USER.email);
-    setError(null);
-  };
+  const heroHeight = Math.max(height, 640);
+  const titleSize = Math.min(Math.max(width * 0.13, 44), 88);
+
+  const skyTranslate = scrollY.interpolate({
+    inputRange: [0, heroHeight],
+    outputRange: [0, heroHeight * 0.35],
+    extrapolate: 'clamp',
+  });
+  const mountainTranslate = scrollY.interpolate({
+    inputRange: [0, heroHeight],
+    outputRange: [0, heroHeight * 0.25],
+    extrapolate: 'clamp',
+  });
+  const titleTranslate = scrollY.interpolate({
+    inputRange: [0, heroHeight],
+    outputRange: [0, heroHeight * 0.18],
+    extrapolate: 'clamp',
+  });
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+        })}
+        style={styles.scroll}
       >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.brand}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>s</Text>
-            </View>
-            <Text style={styles.brandText}>standalone.</Text>
-          </View>
+        <View style={[styles.hero, { height: heroHeight }]}>
+          <Animated.Image
+            source={{ uri: PARALLAX_SKY }}
+            resizeMode="cover"
+            style={[styles.layerImg, { transform: [{ translateY: skyTranslate }] }]}
+          />
+          <Animated.Image
+            source={{ uri: PARALLAX_MOUNTAINS }}
+            resizeMode="cover"
+            style={[styles.layerImg, { transform: [{ translateY: mountainTranslate }] }]}
+          />
 
-          <View style={styles.hero}>
-            <Text style={styles.heroTitle}>Belajar bareng, konsisten tiap minggu.</Text>
-            <Text style={styles.heroSubtitle}>
-              Kelas komunitas, study partner, dan jadwal belajar dalam satu workspace.
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.titleLayer, { transform: [{ translateY: titleTranslate }] }]}
+          >
+            <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: titleSize * 0.94 }]}>
+              standalone
             </Text>
+          </Animated.View>
+
+          <Image source={{ uri: PARALLAX_RIDGE }} resizeMode="cover" style={styles.layerImg} />
+
+          <LinearGradient
+            colors={['rgba(0,0,0,0)', '#000000']}
+            locations={[0, 0.82]}
+            style={styles.heroFade}
+            pointerEvents="none"
+          />
+
+          <View style={[styles.headerRow, { top: Math.max(insets.top + 12, 20) }]}>
+            <Image
+              source={LOGO}
+              style={styles.logo}
+              resizeMode="contain"
+              accessibilityLabel="Standalone"
+            />
+            <Pressable
+              onPress={() => router.push('/login')}
+              style={({ pressed }) => [styles.loginPill, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Login"
+              hitSlop={8}
+            >
+              <Text style={styles.loginText}>LOGIN</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.contentSection}>
+          <View style={styles.emblem}>
+            <Image source={MARK} style={styles.emblemImg} resizeMode="contain" />
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Masuk ke workspace</Text>
-            <Text style={styles.cardSubtitle}>Akunmu tersimpan lokal di perangkat ini.</Text>
+          <Text style={styles.eyebrow}>THE STANDALONE WAY</Text>
 
-            <View style={{ gap: spacing.lg, marginTop: spacing.lg }}>
-              <View style={{ gap: 6 }}>
-                <Text style={styles.label}>Nama</Text>
-                <TextInput
-                  value={name}
-                  onChangeText={(value) => {
-                    setName(value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="Nama kamu"
-                  placeholderTextColor={colors.faint}
-                  autoCapitalize="words"
-                  style={styles.input}
-                  returnKeyType="next"
-                />
-              </View>
+          <Text style={styles.quote}>
+            &ldquo;Learning is better together. Find your people. Show up, grow, and keep
+            going.&rdquo;
+          </Text>
 
-              <View style={{ gap: 6 }}>
-                <Text style={styles.label}>Email (opsional)</Text>
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="kamu@email.com"
-                  placeholderTextColor={colors.faint}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  style={styles.input}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSignIn}
-                />
-              </View>
+          <Text style={styles.description}>
+            <Text style={styles.descriptionStrong}>Standalone</Text> is more than a course platform.
+            It is a space to find the right study partners, schedule regular sessions, and keep your
+            progress consistent — from the topics you learn to the people you grow with.
+          </Text>
 
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-
-              <Button label="Masuk ke workspace" onPress={handleSignIn} full icon="arrow-forward" />
-
-              <Pressable onPress={useDemo} style={styles.demo}>
-                <Ionicons name="sparkles" size={14} color={colors.muted} />
-                <Text style={styles.demoText}>Pakai akun demo (Muhe)</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.features}>
-            {[
-              { icon: 'school-outline' as const, label: '5 course aktif' },
-              { icon: 'people-outline' as const, label: '8 study partner' },
-              { icon: 'calendar-outline' as const, label: 'Jadwal mingguan' },
-            ].map((item) => (
-              <View key={item.label} style={styles.feature}>
-                <Ionicons name={item.icon} size={16} color={colors.muted} />
-                <Text style={styles.featureText}>{item.label}</Text>
+          <View style={styles.foundations}>
+            {FIVE_FOUNDATIONS.map((item) => (
+              <View key={item.step} style={styles.card}>
+                <Text style={styles.cardStep}>{item.step}</Text>
+                <Text style={styles.cardTitle}>{item.name}</Text>
+                <Text style={styles.cardBody}>{item.description}</Text>
               </View>
             ))}
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+
+          <View style={styles.ctaWrap}>
+            <Pressable
+              onPress={() => router.push('/login')}
+              style={({ pressed }) => [styles.primaryCta, pressed && styles.pressed]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryCtaText}>LOGIN &amp; FIND YOUR PARTNERS</Text>
+              <Ionicons name="arrow-forward" size={16} color="#000000" />
+            </Pressable>
+
+            <Pressable
+              onPress={startDemo}
+              disabled={busy}
+              style={({ pressed }) => [
+                styles.demoCta,
+                (pressed || busy) && styles.pressed,
+              ]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.demoCtaText}>
+                {busy ? 'Menyiapkan...' : 'Coba mode demo'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            © {new Date().getFullYear()} Standalone · Crafted{' '}
+            <Text style={styles.footerStrong}>by muhe</Text>
+          </Text>
+        </View>
+      </Animated.ScrollView>
     </SafeAreaView>
   );
 }
@@ -144,122 +224,217 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: '#000000',
   },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
-    minHeight: '100%',
+  scroll: {
+    flex: 1,
+    backgroundColor: '#000000',
   },
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  logo: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: colors.dark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: -2,
-  },
-  brandText: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-    color: colors.ink,
+  pressed: {
+    opacity: 0.85,
   },
   hero: {
-    marginTop: spacing.xxl,
-    marginBottom: spacing.xl,
-    gap: spacing.sm,
+    width: '100%',
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+  },
+  layerImg: {
+    position: 'absolute',
+    top: '-10%',
+    left: 0,
+    right: 0,
+    width: '100%',
+    height: '115%',
+  },
+  titleLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
   },
   heroTitle: {
-    fontSize: 34,
-    lineHeight: 39,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-    color: colors.ink,
+    color: '#ffffff',
+    fontWeight: '900',
+    letterSpacing: -2,
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 12 },
+    textShadowRadius: 32,
   },
-  heroSubtitle: {
+  heroFade: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '24%',
+  },
+  headerRow: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 50,
+  },
+  logo: {
+    width: 72,
+    height: 44,
+  },
+  loginPill: {
+    height: 32,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: '#000000',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  loginText: {
+    color: '#000000',
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+  },
+  contentSection: {
+    backgroundColor: '#000000',
+    paddingHorizontal: 20,
+    paddingVertical: 56,
+    alignItems: 'center',
+  },
+  emblem: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+  },
+  emblemImg: {
+    width: 32,
+    height: 32,
+  },
+  eyebrow: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 11,
+    letterSpacing: 2.8,
+    textTransform: 'uppercase',
+    color: '#a1a1aa',
+    textAlign: 'center',
+  },
+  quote: {
+    marginTop: 16,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '600',
+    letterSpacing: -0.7,
+    color: '#ffffff',
+    textAlign: 'center',
+  },
+  description: {
+    marginTop: 16,
     fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
+    lineHeight: 22,
+    color: '#a1a1aa',
+    textAlign: 'center',
+  },
+  descriptionStrong: {
+    color: '#ffffff',
+  },
+  foundations: {
+    marginTop: 36,
+    width: '100%',
+    gap: 12,
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    padding: spacing.xl,
-    ...shadow.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(9,9,11,0.9)',
+    padding: 16,
+  },
+  cardStep: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 11,
+    color: '#71717a',
   },
   cardTitle: {
+    marginTop: 8,
     fontSize: 18,
-    fontWeight: '700',
-    color: colors.ink,
-    letterSpacing: -0.3,
+    fontWeight: '600',
+    color: '#ffffff',
   },
-  cardSubtitle: {
-    marginTop: 4,
+  cardBody: {
+    marginTop: 6,
     fontSize: 12,
-    color: colors.muted,
+    lineHeight: 19,
+    color: '#a1a1aa',
   },
-  label: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+  ctaWrap: {
+    marginTop: 32,
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+  },
+  primaryCta: {
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  primaryCtaText: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 1.8,
     textTransform: 'uppercase',
-    color: colors.muted,
+    color: '#000000',
   },
-  input: {
-    backgroundColor: colors.bg,
+  demoCta: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: Platform.OS === 'ios' ? 14 : 11,
-    fontSize: 15,
-    color: colors.ink,
+    borderColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
   },
-  error: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.red,
+  demoCtaText: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 11,
+    color: '#d4d4d8',
   },
-  demo: {
-    flexDirection: 'row',
+  footer: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#000000',
+    paddingHorizontal: 24,
+    paddingTop: 48,
+    paddingBottom: 32,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 4,
   },
-  demoText: {
-    fontSize: 12,
+  footerText: {
+    color: 'rgba(255,255,255,0.56)',
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  footerStrong: {
+    color: '#ffffff',
     fontWeight: '600',
-    color: colors.muted,
-  },
-  features: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: spacing.lg,
-    marginTop: spacing.xxl,
-  },
-  feature: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  featureText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.muted,
   },
 });

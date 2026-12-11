@@ -35,6 +35,7 @@ export interface StudySession {
 }
 
 export interface ClassReview {
+  userId: string;
   userName: string;
   rating: number;
   comment?: string;
@@ -236,13 +237,21 @@ export const PARTNERS: StudyPartner[] = [
   },
 ];
 
+function dayOffset(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export const INITIAL_SESSIONS: StudySession[] = [
   {
     id: 'session-1',
     topic: 'Spanish',
     partnerId: 'nadia-salsabila',
     partnerName: 'Nadia Salsabila',
-    date: '2026-12-07',
+    date: dayOffset(1),
     time: '19:00',
     mode: 'Online',
     location: 'Language Exchange',
@@ -252,7 +261,7 @@ export const INITIAL_SESSIONS: StudySession[] = [
     topic: 'Figma',
     partnerId: 'maya-putri',
     partnerName: 'Maya Putri',
-    date: '2026-12-08',
+    date: dayOffset(2),
     time: '18:30',
     mode: 'Offline',
     location: 'Kemang Coffee, Jakarta Selatan',
@@ -262,7 +271,7 @@ export const INITIAL_SESSIONS: StudySession[] = [
     topic: 'Photography',
     partnerId: 'rizky-aditya',
     partnerName: 'Rizky Aditya',
-    date: '2026-12-10',
+    date: dayOffset(4),
     time: '16:00',
     mode: 'Offline',
     location: 'Braga, Bandung',
@@ -325,15 +334,15 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     hostId: 'maya-putri',
     hostName: 'Maya Putri',
     hostHandle: '@mayaputri',
-    date: '2026-12-09',
+    date: dayOffset(2),
     time: '19:00',
     mode: 'Online',
     channel: 'Figma Lab',
     seats: 8,
-    participants: ['Maya Putri', 'Clara Wijaya', 'Dimas Saputra', 'Muhe'],
-    note: 'Design system sprint — bring one component you want to polish together.',
-    cycleStartedAt: '2026-12-02T09:00:00',
-    weeklyMembers: ['Maya Putri', 'Clara Wijaya', 'Dimas Saputra', 'Muhe'],
+    participants: ['maya-putri', 'clara-wijaya', 'dimas-saputra', 'muhe'],
+    note: 'Design system sprint A� bring one component you want to polish together.',
+    cycleStartedAt: `${dayOffset(-1)}T09:00:00`,
+    weeklyMembers: ['maya-putri', 'clara-wijaya', 'dimas-saputra', 'muhe'],
   },
   {
     id: 'class-spanish-circle',
@@ -341,15 +350,15 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     hostId: 'bagas-pratama',
     hostName: 'Bagas Pratama',
     hostHandle: '@bagasp',
-    date: '2026-12-08',
+    date: dayOffset(3),
     time: '20:00',
     mode: 'Online',
     channel: 'Language Exchange',
     seats: 6,
-    participants: ['Bagas Pratama', 'Nadia Salsabila', 'Muhe'],
+    participants: ['bagas-pratama', 'nadia-salsabila', 'muhe'],
     note: 'Casual DELE B2 speaking circle. All levels welcome.',
-    cycleStartedAt: '2026-12-04T09:00:00',
-    weeklyMembers: ['Bagas Pratama', 'Nadia Salsabila', 'Muhe'],
+    cycleStartedAt: `${dayOffset(-2)}T09:00:00`,
+    weeklyMembers: ['bagas-pratama', 'nadia-salsabila', 'muhe'],
   },
   {
     id: 'class-photo-walk',
@@ -357,15 +366,15 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     hostId: 'rizky-aditya',
     hostName: 'Rizky Aditya',
     hostHandle: '@rizkyad',
-    date: '2026-12-10',
+    date: dayOffset(5),
     time: '16:00',
     mode: 'Offline',
     location: 'Braga, Bandung',
     seats: 10,
-    participants: ['Rizky Aditya', 'Sinta Maharani', 'Kevin Tan', 'Muhe'],
+    participants: ['rizky-aditya', 'sinta-maharani', 'kevin-tan', 'muhe'],
     note: 'Golden hour photo walk. Bring any camera, film or digital.',
-    cycleStartedAt: '2026-11-30T09:00:00',
-    weeklyMembers: ['Rizky Aditya', 'Sinta Maharani', 'Kevin Tan', 'Muhe'],
+    cycleStartedAt: `${dayOffset(-3)}T09:00:00`,
+    weeklyMembers: ['rizky-aditya', 'sinta-maharani', 'kevin-tan', 'muhe'],
   },
   {
     id: 'class-design-critique',
@@ -373,18 +382,18 @@ export const INITIAL_CLASSES: CommunityClass[] = [
     hostId: 'maya-putri',
     hostName: 'Maya Putri',
     hostHandle: '@mayaputri',
-    date: '2026-12-03',
+    date: dayOffset(-8),
     time: '19:00',
     mode: 'Online',
     channel: 'Design Critique',
     seats: 8,
-    participants: ['Muhe', 'Maya Putri', 'Rizky Aditya'],
+    participants: ['muhe', 'maya-putri', 'rizky-aditya'],
     note: 'Weekly design critique - share a screen and get feedback.',
-    cycleStartedAt: '2026-12-03T19:00:00',
+    cycleStartedAt: `${dayOffset(-8)}T19:00:00`,
     weeklyMembers: [],
     reviews: [
-      { userName: 'Rizky Aditya', rating: 5, comment: 'Feedback-nya jelas dan suportif.' },
-      { userName: 'Maya Putri', rating: 4 },
+      { userId: 'rizky-aditya', userName: 'Rizky Aditya', rating: 5, comment: 'Feedback-nya jelas dan suportif.' },
+      { userId: 'maya-putri', userName: 'Maya Putri', rating: 4 },
     ],
   },
 ];

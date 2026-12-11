@@ -1,0 +1,146 @@
+import { VOICE_API_URL, isVoiceApiConfigured } from '@/lib/config';
+
+export type VoiceStatus = {
+  ok: boolean;
+  ready: boolean;
+  reason?: string;
+  channels?: string[];
+  guildId?: string;
+  channelIds?: Record<string, string>;
+};
+
+export type VoiceJoinResult = {
+  ok: boolean;
+  channelLabel?: string;
+  member?: string;
+  expiresAt?: string;
+  message?: string;
+  fallbackToDiscord?: boolean;
+};
+
+export { isVoiceApiConfigured };
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${VOICE_API_URL}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+  const text = await response.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  return { status: response.status, body } as T;
+}
+
+export async function fetchVoiceStatus(): Promise<VoiceStatus> {
+  if (!isVoiceApiConfigured()) {
+    return { ok: false, ready: false, reason: 'EXPO_PUBLIC_VOICE_API_URL belum diisi' };
+  }
+  try {
+    const { status, body } = await call<{
+      status: number;
+      body: {
+        ok?: boolean;
+        discord?: { ready?: boolean; reason?: string };
+        channels?: string[];
+        guildId?: string;
+        channelIds?: Record<string, string>;
+      };
+    }>('/api/health');
+    if (status !== 200) {
+      return { ok: false, ready: false, reason: `backend menjawab HTTP ${status}` };
+    }
+    return {
+      ok: true,
+      ready: Boolean(body?.discord?.ready),
+      reason: body?.discord?.reason ?? undefined,
+      channels: body?.channels ?? [],
+      guildId: body?.guildId,
+      channelIds: body?.channelIds,
+    };
+  } catch (error) {
+    return { ok: false, ready: false, reason: (error as Error).message };
+  }
+}
+
+export function discordChannelUrl(guildId: string, channelId: string): string {
+  return `discord://-/channels/${guildId}/${channelId}`;
+}
+
+export function discordWebChannelUrl(guildId: string, channelId: string): string {
+  return `https://discord.com/channels/${guildId}/${channelId}`;
+}
+
+export async function joinVoice(
+  channelLabel: string,
+  discordUserId: string
+): Promise<VoiceJoinResult> {
+  if (!isVoiceApiConfigured()) {
+    return { ok: false, fallbackToDiscord: true, message: 'Backend voice belum dikonfigurasi' };
+  }
+
+  if (!discordUserId) {
+    const health = await fetchVoiceStatus();
+    return {
+      ok: false,
+      fallbackToDiscord: true,
+      message: health.ready
+        ? 'Akun Discord belum ditautkan ke profil, jadi akses voice belum bisa dibuka otomatis.'
+        : `Bot Discord belum aktif: ${health.reason ?? 'tidak diketahui'}`,
+    };
+  }
+
+  try {
+    const { status, body } = await call<{ status: number; body: Record<string, unknown> }>(
+      '/api/voice/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ channelLabel, discordUserId }),
+      }
+    );
+
+    if (status === 200 && body?.ok) {
+      return {
+        ok: true,
+        channelLabel: body.channelLabel as string,
+        member: body.member as string,
+        expiresAt: body.expiresAt as string,
+      };
+    }
+
+    return {
+      ok: false,
+      fallbackToDiscord: true,
+      message:
+        (body?.error as string) ??
+        (body?.detail as string) ??
+        `backend menjawab HTTP ${status}`,
+    };
+  } catch (error) {
+    return { ok: false, fallbackToDiscord: true, message: (error as Error).message };
+  }
+}
+
+export async function leaveVoice(
+  channelLabel: string,
+  discordUserId: string
+): Promise<VoiceJoinResult> {
+  if (!isVoiceApiConfigured() || !discordUserId) {
+    return { ok: true, message: 'tidak ada akses yang perlu dicabut' };
+  }
+  try {
+    const { status, body } = await call<{ status: number; body: Record<string, unknown> }>(
+      '/api/voice/leave',
+      { method: 'POST', body: JSON.stringify({ channelLabel, discordUserId }) }
+    );
+    if (status === 200) {
+      return { ok: true, message: body?.reason ? String(body.reason) : undefined };
+    }
+    return { ok: false, message: `backend menjawab HTTP ${status}` };
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
+}

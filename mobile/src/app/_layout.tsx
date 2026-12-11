@@ -12,14 +12,13 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   return (
     <StoreProvider>
-      <StatusBar style="dark" />
       <RootNavigator />
     </StoreProvider>
   );
 }
 
 function RootNavigator() {
-  const { ready, toast } = useStore();
+  const { ready, toast, user } = useStore();
 
   useEffect(() => {
     if (ready) {
@@ -31,6 +30,7 @@ function RootNavigator() {
 
   return (
     <View style={styles.root}>
+      <StatusBar style={user ? 'dark' : 'light'} />
       <Stack
         screenOptions={{
           headerShown: false,

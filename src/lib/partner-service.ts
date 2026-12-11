@@ -46,5 +46,8 @@ export async function fetchPartners(): Promise<{
     .order('display_name', { ascending: true });
 
   if (error) return { ok: false, partners: [], message: error.message };
-  return { ok: true, partners: (data as PartnerRow[]).map(rowToPartner) };
+  const session = await supabase.auth.getSession();
+  const me = session.data.session?.user.id;
+  const rows = (data as PartnerRow[]).filter((row) => row.id !== me);
+  return { ok: true, partners: rows.map(rowToPartner) };
 }

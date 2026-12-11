@@ -5,8 +5,9 @@ import {
   PARTNERS,
   type CommunityClass,
   type StudyCourse,
+  type StudyPartner,
 } from '@/data/study-seed';
-import type { StandaloneLearningStyle } from '@/lib/models';
+import { DEFAULT_USER, type StandaloneLearningStyle } from '@/lib/models';
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const CLASS_JOIN_CUTOFF_HOURS = 24;
@@ -52,8 +53,32 @@ export function classReviewStats(cls: CommunityClass): { avg: number; count: num
   return { avg: total / reviews.length, count: reviews.length };
 }
 
-export function findUserReview(cls: CommunityClass, userName: string) {
-  return (cls.reviews ?? []).find((review) => review.userName === userName);
+export function partnerFor(userId: string): StudyPartner | undefined {
+  const clean = userId.replace(/^@/, '').toLowerCase();
+  return PARTNERS.find(
+    (item) =>
+      item.id === userId ||
+      item.handle === `@${userId}` ||
+      item.handle.replace(/^@/, '').toLowerCase() === clean
+  );
+}
+
+export function displayNameFor(userId: string): string {
+  if (userId === DEFAULT_USER.userId) return DEFAULT_USER.name;
+  const partner = partnerFor(userId);
+  if (partner) return partner.name;
+  return (
+    userId
+      .replace(/^@/, '')
+      .split(/[-_.]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ') || 'Learner'
+  );
+}
+
+export function findUserReview(cls: CommunityClass, userId: string) {
+  return (cls.reviews ?? []).find((review) => review.userId === userId);
 }
 
 export function classCycleStart(cls: CommunityClass): number {
@@ -74,8 +99,8 @@ export function classWeekComplete(cls: CommunityClass): boolean {
   return classWeekProgress(cls) >= 1;
 }
 
-export function isWeeklyMember(cls: CommunityClass, userName: string): boolean {
-  return (cls.weeklyMembers ?? cls.participants).includes(userName);
+export function isWeeklyMember(cls: CommunityClass, userId: string): boolean {
+  return (cls.weeklyMembers ?? cls.participants).includes(userId);
 }
 
 export function courseForTopic(topic: string): StudyCourse | undefined {
@@ -247,6 +272,10 @@ export function rankClasses(
         reasons.push(SLOT_LABEL[intent.timeOfDay]);
       }
 
+      if (score === 0) {
+        return { cls, score: 0, reason: 'relevan dengan pencarianmu' };
+      }
+
       const seatsLeft = cls.seats - cls.participants.length;
       if (seatsLeft > 0) score += 0.5;
 
@@ -288,11 +317,11 @@ export function recommendClasses(
 
 export function nextReminder(
   classes: CommunityClass[],
-  userName: string
+  userId: string
 ): { title: string; detail: string } | null {
   const now = Date.now();
   const upcoming = classes
-    .filter((cls) => (cls.weeklyMembers ?? cls.participants).includes(userName))
+    .filter((cls) => (cls.weeklyMembers ?? cls.participants).includes(userId))
     .filter((cls) => {
       const start = new Date(`${cls.date}T${cls.time || '00:00'}:00`);
       return !Number.isNaN(start.getTime()) && start.getTime() > now;
@@ -379,16 +408,16 @@ export type DashboardAgentSuggestion = {
 
 export function suggestDashboardAction(
   classes: CommunityClass[],
-  userName: string
+  userId: string
 ): DashboardAgentSuggestion {
-  const mine = classes.filter((cls) => (cls.weeklyMembers ?? cls.participants).includes(userName));
+  const mine = classes.filter((cls) => (cls.weeklyMembers ?? cls.participants).includes(userId));
 
   const needsReview = mine.find((cls) => {
-    if (!cls.reviews?.length && !cls.participants.includes(userName)) return false;
+    if (!cls.reviews?.length && !cls.participants.includes(userId)) return false;
     const start = new Date(`${cls.date}T${cls.time || '00:00'}:00`);
     const ended = !Number.isNaN(start.getTime()) && Date.now() >= start.getTime() + 2 * 60 * 60 * 1000;
-    const reviewed = (cls.reviews ?? []).some((review) => review.userName === userName);
-    return ended && !reviewed && cls.participants.includes(userName);
+    const reviewed = (cls.reviews ?? []).some((review) => review.userId === userId);
+    return ended && !reviewed && cls.participants.includes(userId);
   });
   if (needsReview) {
     return {

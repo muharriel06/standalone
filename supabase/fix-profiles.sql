@@ -26,11 +26,16 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, handle, display_name)
+  insert into public.profiles (id, handle, display_name, gender)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'handle', 'user-' || substr(new.id::text, 1, 8)),
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
+    case
+      when new.raw_user_meta_data->>'gender' in ('male', 'female')
+      then new.raw_user_meta_data->>'gender'
+      else null
+    end
   )
   on conflict (id) do nothing;
   return new;

@@ -2,12 +2,8 @@
 -- Aman dijalankan berulang kali (drop policy if exists + create).
 --
 -- Yang diperbaiki: policy SELECT memakai auth.role() = 'authenticated' membuat
--- katalog tidak terbaca oleh anon key. courses dan class_reviews sengaja publik;
+-- data komunitas tidak terbaca oleh user login. class_reviews sengaja publik;
 -- classes dan class_members tetap hanya untuk user login.
-
-drop policy if exists courses_read on public.courses;
-create policy courses_read on public.courses
-  for select using (true);
 
 drop policy if exists classes_read on public.classes;
 create policy classes_read on public.classes

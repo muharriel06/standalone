@@ -143,6 +143,10 @@ export function rankClasses(
         reasons.push(SLOT_LABEL[intent.timeOfDay]);
       }
 
+      if (score === 0) {
+        return { cls, score: 0, reason: 'relevan dengan pencarianmu' };
+      }
+
       const seatsLeft = cls.seats - cls.participants.length;
       if (seatsLeft > 0) score += 0.5;
 

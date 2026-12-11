@@ -4,7 +4,7 @@
 -- Tempel seluruh isi file ini di Supabase SQL Editor, lalu Run.
 -- Aman dijalankan berulang kali (semua memakai if not exists / on conflict).
 --
--- Isi: tabel + RLS + GRANT + trigger profil + katalog kursus + kolom partner
+-- Isi: tabel + RLS + GRANT + trigger profil + kolom partner
 --      + view study_partners + user demo + data partner + policy host/pesan.
 --
 -- Setelah ini, isi .env.local:
@@ -35,18 +35,6 @@ alter table public.profiles
   add column if not exists distance_km  numeric(4,1);
 
 create index if not exists profiles_topics_idx on public.profiles using gin (topics);
-
--- ---------------------------------------------------------------- courses
-create table if not exists public.courses (
-  id          text primary key,
-  title       text not null,
-  author      text not null,
-  topic       text not null,
-  icon        text not null,
-  duration    text not null,
-  rating      numeric(2,1) not null default 0,
-  students    integer not null default 0
-);
 
 -- ---------------------------------------------------------------- classes
 create table if not exists public.classes (
@@ -116,7 +104,6 @@ create index if not exists messages_thread_idx on public.messages (sender_id, re
 
 -- ============================================================ RLS
 alter table public.profiles       enable row level security;
-alter table public.courses        enable row level security;
 alter table public.classes        enable row level security;
 alter table public.class_members  enable row level security;
 alter table public.study_sessions enable row level security;
@@ -134,9 +121,6 @@ create policy profiles_write_own on public.profiles
 drop policy if exists profiles_insert_own on public.profiles;
 create policy profiles_insert_own on public.profiles
   for insert with check (auth.uid() = id);
-
-drop policy if exists courses_read on public.courses;
-create policy courses_read on public.courses for select using (true);
 
 drop policy if exists classes_read on public.classes;
 create policy classes_read on public.classes
@@ -211,9 +195,9 @@ create policy messages_delete_own on public.messages
 -- ============================================================ GRANT
 grant usage on schema public to anon, authenticated;
 
-grant select on public.courses to anon, authenticated;
-grant select on public.profiles to anon, authenticated;
+grant select on public.profiles to authenticated;
 grant insert, update on public.profiles to authenticated;
+grant select on public.study_partners to authenticated;
 
 grant select on public.classes to authenticated;
 grant insert, update, delete on public.classes to authenticated;
@@ -236,11 +220,16 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, handle, display_name)
+  insert into public.profiles (id, handle, display_name, gender)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'handle', 'user-' || substr(new.id::text, 1, 8)),
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
+    case
+      when new.raw_user_meta_data->>'gender' in ('male', 'female')
+      then new.raw_user_meta_data->>'gender'
+      else null
+    end
   )
   on conflict (id) do nothing;
   return new;
@@ -265,24 +254,15 @@ left join public.profiles p on p.id = u.id
 where p.id is null
 on conflict (id) do nothing;
 
--- ============================================================ KATALOG
-insert into public.courses (id, title, author, topic, icon, duration, rating, students)
-values
-  ('learn-figma',        'Learn Figma',         'Christopher Morgan',  'Figma',               'figma',     '6h 30min', 4.9, 5120),
-  ('analog-photography', 'Analog photography',  'Gordon Norman',       'Photography',         'camera',    '3h 15min', 4.7, 1870),
-  ('master-instagram',   'Master Instagram',    'Sophie Gill',         'Instagram Marketing', 'instagram', '7h 40min', 4.6, 3410),
-  ('basics-of-drawing',  'Basics of drawing',   'Jean Tate',           'Drawing',             'pencil',    '1h 30min', 4.8, 2260),
-  ('photoshop-essence',  'Photoshop - Essence', 'David Green',         'Photoshop',           'photoshop', '5h 35min', 4.7, 2980),
-  ('spanish-b2',         'Spanish B2',          'Alejandro Velasquez', 'Spanish',             'spanish',   '8h 20min', 4.8, 2140)
-on conflict (id) do nothing;
-
 -- ============================================================ VIEW PARTNER
-create or replace view public.study_partners as
+create or replace view public.study_partners
+with (security_invoker = true) as
 select id, handle, display_name, bio, topics, location, availability, distance_km
 from public.profiles
 where cardinality(topics) > 0;
 
-grant select on public.study_partners to anon, authenticated;
+revoke all on public.study_partners from anon;
+grant select on public.study_partners to authenticated;
 
 -- ============================================================ DATA DEMO
 -- Akun demo TIDAK bisa login (tanpa password, email belum dikonfirmasi).
@@ -346,7 +326,5 @@ commit;
 -- ============================================================ VERIFIKASI
 select 'tabel' as bagian, count(*)::text as hasil
 from information_schema.tables where table_schema='public' and table_type='BASE TABLE'
-union all
-select 'courses', count(*)::text from public.courses
 union all
 select 'study_partners', count(*)::text from public.study_partners;

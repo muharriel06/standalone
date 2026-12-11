@@ -17,21 +17,21 @@ create table if not exists public.profiles (
   gender        text check (gender in ('male', 'female')),
   learning_styles text[] not null default '{}',
   discord_id    text unique,
+  topics        text[] not null default '{}',
+  location      text not null default '',
+  availability  text not null default '',
+  distance_km   numeric(4,1),
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
 
--- ---------------------------------------------------------------- courses
-create table if not exists public.courses (
-  id          text primary key,
-  title       text not null,
-  author      text not null,
-  topic       text not null,
-  icon        text not null,
-  duration    text not null,
-  rating      numeric(2,1) not null default 0,
-  students    integer not null default 0
-);
+alter table public.profiles
+  add column if not exists topics       text[] not null default '{}',
+  add column if not exists location     text   not null default '',
+  add column if not exists availability text   not null default '',
+  add column if not exists distance_km  numeric(4,1);
+
+create index if not exists profiles_topics_idx on public.profiles using gin (topics);
 
 -- ---------------------------------------------------------------- classes
 create table if not exists public.classes (
@@ -100,9 +100,17 @@ create table if not exists public.messages (
 
 create index if not exists messages_thread_idx on public.messages (sender_id, recipient_id, created_at desc);
 
+-- ------------------------------------------------------- study partners
+-- Partner adalah pengguna lain, bukan entitas terpisah: sumbernya view turunan
+-- profiles. Hanya user login yang boleh membacanya (RLS profiles berlaku).
+create or replace view public.study_partners
+with (security_invoker = true) as
+select id, handle, display_name, bio, topics, location, availability, distance_km
+from public.profiles
+where cardinality(topics) > 0;
+
 -- ============================================================ RLS
 alter table public.profiles       enable row level security;
-alter table public.courses        enable row level security;
 alter table public.classes        enable row level security;
 alter table public.class_members  enable row level security;
 alter table public.study_sessions enable row level security;
@@ -122,11 +130,6 @@ create policy profiles_write_own on public.profiles
 drop policy if exists profiles_insert_own on public.profiles;
 create policy profiles_insert_own on public.profiles
   for insert with check (auth.uid() = id);
-
--- courses: katalog publik. Boleh dibaca tanpa login; penulisan hanya lewat SQL.
-drop policy if exists courses_read on public.courses;
-create policy courses_read on public.courses
-  for select using (true);
 
 -- classes: hanya untuk user yang sudah login. Jangan dibuka ke anon karena berisi
 -- jadwal, channel, dan daftar peserta. Dibuat dan diubah hanya oleh host.
@@ -191,9 +194,9 @@ create policy messages_send on public.messages
 -- RLS menyaring baris, GRANT membuka akses tabel. Keduanya wajib.
 grant usage on schema public to anon, authenticated;
 
-grant select on public.courses to anon, authenticated;
-grant select on public.profiles to anon, authenticated;
+grant select on public.profiles to authenticated;
 grant insert, update on public.profiles to authenticated;
+grant select on public.study_partners to authenticated;
 
 grant select on public.classes to authenticated;
 grant insert, update, delete on public.classes to authenticated;
@@ -216,11 +219,16 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, handle, display_name)
+  insert into public.profiles (id, handle, display_name, gender)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'handle', 'user-' || substr(new.id::text, 1, 8)),
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
+    case
+      when new.raw_user_meta_data->>'gender' in ('male', 'female')
+      then new.raw_user_meta_data->>'gender'
+      else null
+    end
   )
   on conflict (id) do nothing;
   return new;

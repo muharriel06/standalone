@@ -26,6 +26,9 @@ type ProfileRow = {
   gender: string | null;
   learning_styles: string[] | null;
   discord_id: string | null;
+  topics: string[] | null;
+  location: string | null;
+  availability: string | null;
 };
 
 const LEARNING_STYLES: StandaloneLearningStyle[] = [
@@ -55,7 +58,9 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
 
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('id, handle, display_name, bio, gender, learning_styles, discord_id')
+    .select(
+      'id, handle, display_name, bio, gender, learning_styles, discord_id, topics, location, availability'
+    )
     .eq('id', authUser.id)
     .maybeSingle();
 
@@ -83,6 +88,9 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
       LEARNING_STYLES.includes(style as StandaloneLearningStyle)
     ),
     discordId: resolvedDiscordId,
+    topics: row?.topics ?? [],
+    location: row?.location ?? '',
+    availability: row?.availability ?? '',
   };
 
   setSessionUser(user);
@@ -119,14 +127,14 @@ export async function signUpWithPassword(input: {
     email: input.email.trim(),
     password: input.password,
     options: {
-      data: { display_name: input.displayName.trim(), handle },
+      data: { display_name: input.displayName.trim(), handle, gender: input.gender },
     },
   });
 
   if (error) return { ok: false, message: error.message };
 
   // Trigger handle_new_user sudah membuat baris profil dari metadata.
-  if (data.user) {
+  if (data.user && data.session) {
     await supabase
       .from('profiles')
       .update({ gender: input.gender })
@@ -171,7 +179,7 @@ export async function saveProfile(user: StandaloneSessionUser): Promise<AuthResu
 
   const { data: sessionData } = await supabase.auth.getSession();
   const authUser = sessionData.session?.user;
-  if (!authUser) return { ok: true, user };
+  if (!authUser) return { ok: false, message: 'Sesi berakhir, silakan masuk ulang' };
 
   const { error } = await supabase
     .from('profiles')
@@ -181,6 +189,9 @@ export async function saveProfile(user: StandaloneSessionUser): Promise<AuthResu
       bio: user.bio,
       gender: user.gender ?? 'male',
       learning_styles: user.learningStyles ?? [],
+      topics: user.topics ?? [],
+      location: user.location ?? '',
+      availability: user.availability ?? '',
       updated_at: new Date().toISOString(),
     })
     .eq('id', authUser.id);

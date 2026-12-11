@@ -7,8 +7,8 @@ import { Screen } from '@/components/screen';
 import { Avatar, Button, Card, Chip } from '@/components/ui';
 import {
   COURSE_TOPICS,
-  PARTNER_ROOM,
   PARTNERS,
+  PARTNER_ROOM,
   STANDALONE_DISCORD,
   type StudySession,
 } from '@/data/study-seed';
@@ -17,31 +17,43 @@ import { useStore } from '@/lib/store';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 
 export default function ScheduleSessionScreen() {
-  const params = useLocalSearchParams<{ partnerName?: string; topic?: string }>();
-  const { saveSession } = useStore();
+  const params = useLocalSearchParams<{
+    partnerId?: string;
+    partnerName?: string;
+    topic?: string;
+  }>();
+  const { saveSession, partners, remote, showToast } = useStore();
+  const availablePartners = remote ? partners : partners.length > 0 ? partners : PARTNERS;
 
   const initialPartner =
-    PARTNERS.find((partner) => partner.name === params.partnerName) ??
-    PARTNERS.find((partner) => partner.topics.includes(params.topic ?? '')) ??
-    PARTNERS[0];
-  const initialRoom = PARTNER_ROOM[initialPartner.id];
+    availablePartners.find((partner) => partner.id === params.partnerId) ??
+    availablePartners.find((partner) => partner.name === params.partnerName) ??
+    availablePartners.find((partner) => partner.topics.includes(params.topic ?? '')) ??
+    availablePartners[0];
+  const initialRoom = initialPartner ? PARTNER_ROOM[initialPartner.id] : undefined;
 
-  const [partnerId, setPartnerId] = useState(initialPartner.id);
-  const [topic, setTopic] = useState(params.topic || initialPartner.topics[0]);
+  const [partnerId, setPartnerId] = useState(initialPartner?.id ?? '');
+  const [topic, setTopic] = useState(params.topic || initialPartner?.topics[0] || '');
   const [date, setDate] = useState(() => toLocalISODate());
   const [time, setTime] = useState('19:00');
   const [mode, setMode] = useState<'Online' | 'Offline'>(initialRoom?.mode ?? 'Online');
   const [channel, setChannel] = useState(initialRoom?.channel ?? STANDALONE_DISCORD.channels[0]);
-  const [location, setLocation] = useState(initialPartner.location);
+  const [location, setLocation] = useState(initialPartner?.location ?? '');
 
-  const selectedPartner = PARTNERS.find((partner) => partner.id === partnerId) ?? PARTNERS[0];
+  const selectedPartner =
+    availablePartners.find((partner) => partner.id === partnerId) ?? availablePartners[0];
   const topicOptions = useMemo(
-    () => Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics])),
+    () =>
+      selectedPartner
+        ? Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics]))
+        : topic
+          ? [topic]
+          : [],
     [topic, selectedPartner]
   );
 
   const selectPartner = (id: string) => {
-    const partner = PARTNERS.find((item) => item.id === id);
+    const partner = availablePartners.find((item) => item.id === id);
     const room = PARTNER_ROOM[id];
     setPartnerId(id);
     setChannel(room?.channel ?? STANDALONE_DISCORD.channels[0]);
@@ -51,7 +63,19 @@ export default function ScheduleSessionScreen() {
     }
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (!selectedPartner) {
+      showToast('Pilih study partner dulu');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      showToast('Format tanggal harus YYYY-MM-DD');
+      return;
+    }
+    if (!/^\d{2}:\d{2}$/.test(time.trim())) {
+      showToast('Format jam harus HH:MM');
+      return;
+    }
     const session: StudySession = {
       id: `session-${Date.now()}`,
       topic,
@@ -62,8 +86,8 @@ export default function ScheduleSessionScreen() {
       mode,
       location: mode === 'Online' ? channel : location.trim() || selectedPartner.location,
     };
-    saveSession(session);
-    router.back();
+    const saved = await saveSession(session);
+    if (saved) router.back();
   };
 
   return (
@@ -83,11 +107,21 @@ export default function ScheduleSessionScreen() {
         </Text>
       </View>
 
+      {!selectedPartner ? (
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={styles.title}>Belum ada study partner</Text>
+          <Text style={styles.subtitle}>
+            Partner muncul dari pengguna yang mengisi topik belajarnya. Minta teman mengisi
+            profil atau atur sesi dari kelas komunitas.
+          </Text>
+          <Button label="Kembali" icon="chevron-back" onPress={() => router.back()} full />
+        </Card>
+      ) : (
       <Card style={{ gap: spacing.lg }}>
         <View style={{ gap: spacing.sm }}>
           <Text style={styles.label}>Study partner</Text>
           <View style={{ gap: spacing.sm }}>
-            {PARTNERS.slice(0, 5).map((partner) => {
+            {availablePartners.map((partner) => {
               const active = partner.id === selectedPartner.id;
               return (
                 <Pressable
@@ -184,6 +218,7 @@ export default function ScheduleSessionScreen() {
 
         <Button label="Simpan sesi" icon="calendar" onPress={submit} full />
       </Card>
+      )}
     </Screen>
   );
 }

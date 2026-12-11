@@ -20,7 +20,8 @@ create index if not exists profiles_topics_idx on public.profiles using gin (top
 
 -- Profil yang layak tampil sebagai partner: punya minimal satu topik dan
 -- bukan profil kosong.
-create or replace view public.study_partners as
+create or replace view public.study_partners
+with (security_invoker = true) as
 select
   id,
   handle,
@@ -33,7 +34,8 @@ select
 from public.profiles
 where cardinality(topics) > 0;
 
-grant select on public.study_partners to anon, authenticated;
+revoke all on public.study_partners from anon;
+grant select on public.study_partners to authenticated;
 
 -- Isi data contoh dipisah ke partners-seed-fixed.sql, karena profiles.id
 -- mereferensikan auth.users(id) sehingga perlu membuat user demo lebih dulu.

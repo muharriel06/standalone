@@ -106,8 +106,11 @@ export async function deleteSession(id: string): Promise<{ ok: boolean; message?
   const supabase = getSupabase();
   if (!supabase) return { ok: false, message: 'Supabase belum dikonfigurasi' };
 
-  const { error } = await supabase.from('study_sessions').delete().eq('id', id);
+  const { data, error } = await supabase.from('study_sessions').delete().eq('id', id).select('id');
   if (error) return { ok: false, message: error.message };
+  if (!data || data.length === 0) {
+    return { ok: false, message: 'Hanya pembuat sesi yang bisa menghapus sesi ini' };
+  }
   return { ok: true };
 }
 

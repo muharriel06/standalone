@@ -23,7 +23,7 @@ Dokumen ini menjelaskan cara menyiapkan keduanya.
 1. Buat project di https://supabase.com (region Singapore).
 2. Buka **SQL Editor** → New query.
 3. Tempel seluruh isi **`supabase/setup-lengkap.sql`** → **Run**.
-4. Di akhir akan muncul tabel verifikasi: jumlah tabel, `courses` = 6, `study_partners` = 8.
+4. Di akhir akan muncul tabel verifikasi: jumlah tabel dan `study_partners` = 8. Katalog kursus statis di frontend, jadi tidak ada tabel/seed `courses`.
 
 File itu sudah menggabungkan seluruh migrasi sebelumnya, jadi **tidak perlu**
 menjalankan `schema.sql`, `fix-*.sql`, atau `partners*.sql` satu per satu.
@@ -43,6 +43,22 @@ cp .env.example .env.local
 6. **Authentication → Sign In / Providers**:
    - "Allow new users to sign up" → ON
    - "Confirm email" → OFF (agar bisa langsung login saat demo)
+
+### Mobile (`mobile/`)
+
+```bash
+cp mobile/.env.example mobile/.env
+# isi:
+# EXPO_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+# EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+# EXPO_PUBLIC_VOICE_API_URL=http://<host>:<port>   (opsional, untuk voice gate)
+```
+
+Tanpa env ini mobile berjalan dalam mode demo lokal (profil + data seed di
+AsyncStorage). Dengan env Supabase, login memakai email/password dan kelas,
+review, serta pesan memakai tabel server. `EXPO_PUBLIC_VOICE_API_URL` hanya
+dibutuhkan untuk membuka akses voice otomatis; tanpa itu tombol Join voice
+membuka undangan Discord manual.
 
 ---
 
@@ -104,6 +120,9 @@ Discord biasa (bukan penguncian otomatis).
 npm install
 npm run dev          # web  → http://localhost:5173
 cd server && npm run dev   # backend voice (opsional)
+
+cd mobile && npm install
+npx expo start       # mobile → Expo Go / dev build
 ```
 
 ---
@@ -123,7 +142,7 @@ di file itu bila memakai project Supabase sendiri.
 
 ## 7. Yang belum dikerjakan
 
-- **Mobile** (`mobile/`): masih memakai AsyncStorage, belum tersambung Supabase.
+- **Mobile** (`mobile/`): sudah memakai service Supabase yang sama dan voice gate, tetapi sesi Schedule masih lokal dan konfigurasi Discord OAuth mobile belum diaktifkan.
 - **Rating partner**: masih 0, belum ada tabel review partner.
 
 Detail lengkap ada di `docs/status-pekerjaan.md`.

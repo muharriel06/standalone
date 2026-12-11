@@ -209,6 +209,14 @@
   }
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes heroFade {
   from {
     opacity: 0;
@@ -223,5 +231,9 @@
 @media screen and (max-width: 767px) {
   .parallax__title {
     font-size: clamp(2.75rem, 13vw, 5.5rem);
+  }
+
+  .parallax__content {
+    padding: 3.5rem 1.25rem;
   }
 }

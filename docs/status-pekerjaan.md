@@ -14,7 +14,7 @@
 | Area | Status | Bukti |
 | --- | --- | --- |
 | Auth (login/registrasi) | ✅ Selesai | password salah → 400, benar → 200 |
-| Database & RLS | ✅ Selesai | anon ditolak baca `classes` (401), katalog publik (200) |
+| Database & RLS | ✅ Selesai | anon ditolak baca `classes` dan `profiles` (401); semua data butuh login |
 | Kelas komunitas | ✅ Selesai | buka 201 · join 201 · review 201 · decline 204 |
 | Study partner | ✅ Selesai | 8 partner dari view `study_partners` |
 | Sesi belajar (Schedule) | ✅ Selesai | buat 201 · hapus 204 |
@@ -63,7 +63,7 @@ klik Join voice → role Discord terpasang + deep link terbuka.
 3. Server ID kelebihan digit → snowflake tidak valid.
 4. Server Members Intent mati → "Used disallowed intents".
 5. Role bot di bawah role target → bot tidak bisa memberi role.
-6. Policy RLS salah ambang → katalog tidak terbaca.
+6. Policy RLS salah ambang → view `study_partners` tidak terbaca.
 7. GRANT tidak ada → semua request ditolak.
 8. Trigger profil tidak berjalan untuk user lama → backfill.
 9. Seed partner melanggar FK `auth.users`.
@@ -80,8 +80,8 @@ klik Join voice → role Discord terpasang + deep link terbuka.
 
 | File | Fungsi |
 | --- | --- |
-| `schema.sql` | 7 tabel + RLS + GRANT + trigger |
-| `seed.sql` | katalog kursus |
+| `schema.sql` | 6 tabel + RLS + GRANT + trigger |
+| `seed.sql` | tidak dipakai (katalog kursus statis di frontend) |
 | `fix-policies.sql` | koreksi policy SELECT |
 | `fix-grants.sql` | GRANT untuk anon/authenticated |
 | `fix-profiles.sql` | backfill profil |

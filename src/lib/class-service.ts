@@ -106,9 +106,9 @@ export async function joinClass(classId: string): Promise<{ ok: boolean; message
 
   const { error } = await supabase
     .from('class_members')
-    .upsert({ class_id: classId, user_id: userId, is_weekly_member: true }, { onConflict: 'class_id,user_id' });
+    .insert({ class_id: classId, user_id: userId, is_weekly_member: true });
 
-  if (error) return { ok: false, message: error.message };
+  if (error && error.code !== '23505') return { ok: false, message: error.message };
   return { ok: true };
 }
 
@@ -165,7 +165,10 @@ export async function createClass(input: {
     .from('class_members')
     .insert({ class_id: classId, user_id: userId, is_weekly_member: true });
 
-  if (joinError) return { ok: false, message: joinError.message, id: classId };
+  if (joinError) {
+    await supabase.from('classes').delete().eq('id', classId);
+    return { ok: false, message: joinError.message };
+  }
   return { ok: true, id: classId };
 }
 
@@ -198,6 +201,16 @@ export async function restartWeek(classId: string, nextDate: string): Promise<{ 
   const userId = await currentProfileId();
   if (!userId) return { ok: false, message: 'Sesi berakhir, silakan masuk ulang' };
 
+  const { data: hostRow, error: hostError } = await supabase
+    .from('classes')
+    .select('host_id')
+    .eq('id', classId)
+    .single();
+
+  if (hostError) return { ok: false, message: hostError.message };
+  const hostId = (hostRow as { host_id: string }).host_id;
+  if (hostId !== userId) return { ok: false, message: 'Hanya host yang bisa membuka minggu baru' };
+
   const { error: classError } = await supabase
     .from('classes')
     .update({ date: nextDate, cycle_started_at: new Date().toISOString() })
@@ -210,7 +223,7 @@ export async function restartWeek(classId: string, nextDate: string): Promise<{ 
     .from('class_members')
     .delete()
     .eq('class_id', classId)
-    .neq('user_id', userId);
+    .neq('user_id', hostId);
 
   if (deleteError) return { ok: false, message: deleteError.message };
   return { ok: true };

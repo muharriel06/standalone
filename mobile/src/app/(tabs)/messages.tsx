@@ -1,5 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,12 +11,15 @@ import {
 } from 'react-native';
 
 import { PageHeader, Screen } from '@/components/screen';
-import { Avatar, EmptyState } from '@/components/ui';
-import { PARTNERS } from '@/data/study-seed';
+import { Avatar } from '@/components/ui';
+import { PARTNER_ROOM } from '@/data/study-seed';
+import { displayNameFor, partnerFor } from '@/lib/helpers';
+import { DEFAULT_USER } from '@/lib/models';
+import { fetchMessages, sendMessage } from '@/lib/services/chat-service';
 import { useStore } from '@/lib/store';
-import { colors, radius, shadow, spacing } from '@/lib/theme';
+import { colors, radius, shadow } from '@/lib/theme';
 
-type Message = { from: 'me' | 'them'; text: string };
+type Message = { id: string; fromMe: boolean; body: string; createdAt: string };
 
 type Contact = {
   id: string;
@@ -27,24 +29,38 @@ type Contact = {
   availability?: string;
 };
 
-const MOCK_THREADS: Record<string, Message[]> = {
+const MOCK_THREADS: Record<string, { fromMe: boolean; body: string }[]> = {
   'maya-putri': [
-    { from: 'them', text: 'Hai! Mau belajar Figma bareng minggu ini?' },
-    { from: 'me', text: 'Boleh! Kamis malam gimana?' },
-    { from: 'them', text: 'Oke, aku booking tempat di Kemang ya.' },
+    { fromMe: false, body: 'Hai! Mau belajar Figma bareng minggu ini?' },
+    { fromMe: true, body: 'Boleh! Kamis malam gimana?' },
+    { fromMe: false, body: 'Oke, aku booking tempat di Kemang ya.' },
   ],
   'rizky-aditya': [
-    { from: 'them', text: 'Foto analog terakhir kamu keren. Bisa sharing setting?' },
-    { from: 'me', text: 'Siap, aku bawa catatan waktu meetup.' },
+    { fromMe: false, body: 'Foto analog terakhir kamu keren. Bisa sharing setting?' },
+    { fromMe: true, body: 'Siap, aku bawa catatan waktu meetup.' },
   ],
   'nadia-salsabila': [
-    { from: 'them', text: 'Spanish session besok tetap jam 7?' },
-    { from: 'me', text: 'Tetap. Sampai jumpa di Meet!' },
+    { fromMe: false, body: 'Spanish session besok tetap jam 7?' },
+    { fromMe: true, body: 'Tetap. Sampai jumpa di Meet!' },
   ],
 };
 
-function buildContact(name: string): Contact {
-  const partner = PARTNERS.find((item) => item.name === name);
+function seedThreads(): Record<string, Message[]> {
+  const now = Date.now();
+  const result: Record<string, Message[]> = {};
+  for (const [peerId, items] of Object.entries(MOCK_THREADS)) {
+    result[peerId] = items.map((item, index) => ({
+      id: `seed-${peerId}-${index}`,
+      fromMe: item.fromMe,
+      body: item.body,
+      createdAt: new Date(now - (items.length - index) * 60_000).toISOString(),
+    }));
+  }
+  return result;
+}
+
+function buildContact(userId: string, partnersList: ReturnType<typeof useStore>['partners']): Contact {
+  const partner = partnersList.find((item) => item.id === userId) ?? partnerFor(userId);
   if (partner) {
     return {
       id: partner.id,
@@ -54,137 +70,206 @@ function buildContact(name: string): Contact {
       availability: partner.availability,
     };
   }
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '');
-  return { id: `contact-${slug || 'guest'}`, name, handle: `@${slug || 'guest'}` };
+  if (userId === 'muhe') {
+    return { id: 'muhe', name: DEFAULT_USER.name, handle: DEFAULT_USER.handle };
+  }
+  return { id: `contact-${userId}`, name: displayNameFor(userId), handle: `@${userId}` };
 }
 
 export default function MessagesScreen() {
-  const { user, classes } = useStore();
+  const { user, classes, partners, remote, showToast } = useStore();
   const [activeId, setActiveId] = useState('');
-  const [threads, setThreads] = useState<Record<string, Message[]>>(MOCK_THREADS);
+  const [threads, setThreads] = useState<Record<string, Message[]>>(seedThreads);
   const [draft, setDraft] = useState('');
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const contacts = useMemo(() => {
     if (!user) return [];
-    const names = new Set<string>();
+    const ids = new Set<string>();
     classes.forEach((cls) => {
-      if (!cls.participants.includes(user.name)) return;
-      cls.participants.forEach((name) => {
-        if (name !== user.name) names.add(name);
+      if (!cls.participants.includes(user.userId)) return;
+      cls.participants.forEach((id) => {
+        if (id !== user.userId) ids.add(id);
       });
     });
-    return Array.from(names).map(buildContact);
-  }, [classes, user]);
+    return Array.from(ids).map((id) => buildContact(id, partners));
+  }, [classes, partners, user]);
 
   const active = contacts.find((contact) => contact.id === activeId) ?? contacts[0];
   const messages = active ? threads[active.id] ?? [] : [];
+  const loading = remote && Boolean(active && loadedId !== active.id);
+
+  useEffect(() => {
+    if (!active || !remote) return;
+    let cancelled = false;
+    void (async () => {
+      const result = await fetchMessages(active.id);
+      if (cancelled) return;
+      if (result.ok) {
+        setThreads((prev) => ({
+          ...prev,
+          [active.id]: result.messages.map((message) => ({
+            id: message.id,
+            fromMe: message.fromMe,
+            body: message.body,
+            createdAt: message.createdAt,
+          })),
+        }));
+      }
+      setLoadedId(active.id);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [active, remote]);
 
   if (!user) return null;
 
   if (!active) {
     return (
-      <Screen>
+      <Screen topInset={false}>
         <PageHeader
           kicker="Inbox"
           title="Messages"
-          subtitle="Ngobrol dengan study partner sebelum ketemu."
+          subtitle="Talk to your study partners before meeting up."
         />
-        <EmptyState
-          icon="chatbubbles-outline"
-          title="Belum ada pesan"
-          message="Ikuti kelas dulu — chat dengan teman sekelas akan muncul di sini."
-        />
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>No messages yet</Text>
+          <Text style={styles.emptySub}>
+            Accept a class first — chats with your classmates will show up here.
+          </Text>
+        </View>
       </Screen>
     );
   }
 
-  const sendMessage = () => {
-    if (!draft.trim() || !active) return;
+  const handleSend = async () => {
+    const text = draft.trim();
+    if (!text || !active) return;
+    setDraft('');
+
+    const optimistic: Message = {
+      id: `local-${Date.now()}`,
+      fromMe: true,
+      body: text,
+      createdAt: new Date().toISOString(),
+    };
+
     setThreads((prev) => ({
       ...prev,
-      [active.id]: [...(prev[active.id] ?? []), { from: 'me', text: draft.trim() }],
+      [active.id]: [...(prev[active.id] ?? []), optimistic],
     }));
-    setDraft('');
+
+    if (!remote) return;
+
+    const result = await sendMessage(active.id, text);
+    if (!result.ok) {
+      showToast(result.message ?? 'Gagal mengirim pesan');
+      setThreads((prev) => ({
+        ...prev,
+        [active.id]: [
+          ...(prev[active.id] ?? []),
+          {
+            id: `err-${Date.now()}`,
+            fromMe: false,
+            body: `Gagal terkirim: ${result.message ?? 'tidak diketahui'}`,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      }));
+    }
   };
 
-  return (
-    <Screen scroll={false}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
-      >
-        <View style={styles.header}>
-          <PageHeader
-            kicker="Inbox"
-            title="Messages"
-            subtitle="Ngobrol dengan study partner sebelum ketemu."
-          />
-        </View>
+  void PARTNER_ROOM;
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.contacts}
-        >
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Screen topInset={false}>
+        <PageHeader
+          kicker="Inbox"
+          title="Messages"
+          subtitle="Talk to your study partners before meeting up."
+        />
+
+        <View style={styles.contactsList}>
           {contacts.map((contact) => {
             const isActive = contact.id === active.id;
+            const thread = threads[contact.id] ?? [];
+            const last = thread[thread.length - 1];
             return (
               <Pressable
                 key={contact.id}
                 onPress={() => setActiveId(contact.id)}
-                style={[styles.contact, isActive && styles.contactActive]}
+                style={[styles.contactRow, isActive ? styles.contactActive : styles.contactIdle]}
               >
                 <Avatar name={contact.name} size={40} />
-                <Text
-                  numberOfLines={1}
-                  style={[styles.contactName, isActive && styles.contactNameActive]}
-                >
-                  {contact.name.split(' ')[0]}
-                </Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={[styles.contactName, isActive && { color: '#ffffff' }]}
+                    numberOfLines={1}
+                  >
+                    {contact.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.contactLast,
+                      isActive ? { color: 'rgba(255,255,255,0.6)' } : { color: colors.faint },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {last?.body ?? 'Say hello 👋'}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
-        <View style={styles.chat}>
+        <View style={styles.chatCard}>
           <View style={styles.chatHeader}>
             <Avatar name={active.name} size={40} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.chatName}>{active.name}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.chatName} numberOfLines={1}>
+                {active.name}
+              </Text>
               <Text style={styles.chatMeta} numberOfLines={1}>
                 {active.location
                   ? `${active.location}${active.availability ? ` · ${active.availability}` : ''}`
                   : active.handle}
               </Text>
             </View>
-            <View style={styles.onlineDot} />
           </View>
 
           <ScrollView
             ref={scrollRef}
-            style={{ flex: 1 }}
-            contentContainerStyle={styles.messages}
+            style={styles.messagesScroll}
+            contentContainerStyle={styles.messagesContent}
             showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
           >
-            {messages.length === 0 ? (
+            {loading ? (
+              <Text style={styles.sayHi}>Memuat pesan…</Text>
+            ) : messages.length === 0 ? (
               <Text style={styles.sayHi}>Say hello 👋</Text>
             ) : (
-              messages.map((message, index) => (
+              messages.map((message) => (
                 <View
-                  key={index}
+                  key={message.id}
                   style={[
                     styles.bubbleRow,
-                    message.from === 'me' ? { justifyContent: 'flex-end' } : null,
+                    { justifyContent: message.fromMe ? 'flex-end' : 'flex-start' },
                   ]}
                 >
                   <View
-                    style={[styles.bubble, message.from === 'me' ? styles.bubbleMe : styles.bubbleThem]}
+                    style={[styles.bubble, message.fromMe ? styles.bubbleMe : styles.bubbleThem]}
                   >
-                    <Text style={message.from === 'me' ? styles.bubbleMeText : styles.bubbleThemText}>
-                      {message.text}
+                    <Text style={message.fromMe ? styles.bubbleMeText : styles.bubbleThemText}>
+                      {message.body}
                     </Text>
                   </View>
                 </View>
@@ -200,146 +285,166 @@ export default function MessagesScreen() {
               placeholderTextColor={colors.faint}
               style={styles.input}
               returnKeyType="send"
-              onSubmitEditing={sendMessage}
+              onSubmitEditing={handleSend}
             />
             <Pressable
-              onPress={sendMessage}
-              style={[styles.send, !draft.trim() && { opacity: 0.4 }]}
-              disabled={!draft.trim()}
+              onPress={handleSend}
+              style={({ pressed }) => [styles.sendBtn, pressed && { opacity: 0.82 }]}
             >
-              <Ionicons name="arrow-up" size={18} color="#fff" />
+              <Text style={styles.sendBtnText}>Send</Text>
             </Pressable>
           </View>
+
+          <Text style={styles.signedInText}>Signed in as {user.name}</Text>
         </View>
-      </KeyboardAvoidingView>
-    </Screen>
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  contacts: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    gap: spacing.sm,
+  emptyCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+    padding: 40,
     alignItems: 'center',
   },
-  contact: {
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  emptySub: {
+    marginTop: 4,
+    fontSize: 14,
+    color: colors.muted,
+    textAlign: 'center',
+  },
+  contactsList: {
+    gap: 8,
+  },
+  contactRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    width: 72,
+    gap: 12,
+    borderRadius: 18,
+    padding: 12,
   },
   contactActive: {
+    backgroundColor: colors.ink,
+  },
+  contactIdle: {
     backgroundColor: colors.card,
     ...shadow.card,
   },
   contactName: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: colors.muted,
-  },
-  contactNameActive: {
     color: colors.ink,
   },
-  chat: {
-    flex: 1,
-    marginHorizontal: spacing.lg,
-    marginBottom: 96,
+  contactLast: {
+    fontSize: 11,
+  },
+  chatCard: {
+    minHeight: 420,
+    borderRadius: 22,
     backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    padding: spacing.md,
+    padding: 16,
     ...shadow.card,
   },
   chatHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    paddingBottom: spacing.md,
+    gap: 12,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.lineSoft,
   },
   chatName: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.ink,
   },
   chatMeta: {
-    marginTop: 1,
-    fontSize: 10.5,
+    fontSize: 10,
     color: colors.faint,
   },
-  onlineDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.green,
+  messagesScroll: {
+    flex: 1,
+    maxHeight: 280,
   },
-  messages: {
-    paddingVertical: spacing.md,
-    gap: spacing.sm,
+  messagesContent: {
+    paddingVertical: 16,
+    gap: 8,
   },
   sayHi: {
     textAlign: 'center',
     fontSize: 12,
     color: colors.faint,
-    marginTop: spacing.lg,
+    marginTop: 16,
   },
   bubbleRow: {
     flexDirection: 'row',
   },
   bubble: {
-    maxWidth: '78%',
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    maxWidth: '75%',
     borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   bubbleMe: {
-    backgroundColor: colors.dark,
-    borderBottomRightRadius: 5,
+    backgroundColor: colors.ink,
+    borderBottomRightRadius: 4,
   },
   bubbleThem: {
     backgroundColor: colors.lineSoft,
-    borderBottomLeftRadius: 5,
+    borderBottomLeftRadius: 4,
   },
   bubbleMeText: {
-    color: '#fff',
-    fontSize: 12.5,
+    color: '#ffffff',
+    fontSize: 12,
     lineHeight: 18,
   },
   bubbleThemText: {
     color: colors.ink,
-    fontSize: 12.5,
+    fontSize: 12,
     lineHeight: 18,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingTop: spacing.md,
+    gap: 8,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: colors.lineSoft,
   },
   input: {
     flex: 1,
-    height: 42,
+    height: 40,
     borderRadius: radius.pill,
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
-    fontSize: 13,
+    backgroundColor: '#f4f4f5',
+    paddingHorizontal: 16,
+    fontSize: 12,
     color: colors.ink,
   },
-  send: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  sendBtn: {
+    borderRadius: radius.pill,
     backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  sendBtnText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#ffffff',
+  },
+  signedInText: {
+    marginTop: 8,
+    textAlign: 'center',
+    fontSize: 9,
+    color: '#d4d4d8',
   },
 });

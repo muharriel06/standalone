@@ -3,10 +3,10 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 3.3\
-**Update terakhir:** 2026-12-07\
+**Versi:** 3.7\
+**Update terakhir:** 2026-12-11\
 **Status:** Living document\
-**Deployment:** SPA di Vercel (Hobby) + Supabase (auth & data kelas) + backend Discord (Railway, belum aktif)
+**Deployment:** SPA di Vercel (Hobby) + Expo mobile + Supabase (auth, kelas, partner, sesi, pesan) + backend Discord (Railway, belum aktif)
 
 > **Aturan dokumen hidup:** Setiap kali kita mengubah arah, tujuan, ruang lingkup,
 > aturan bisnis, atau alur utama produk, PRD ini WAJIB langsung diperbarui pada
@@ -15,6 +15,30 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **3.7 — 2026-12-11**
+  - **Kontrak backend siap produksi.** Service web + mobile tidak lagi mempertahankan data seed partner saat Supabase aktif; partner kosong menampilkan empty state, bukan data palsu. Sesi/pesan memakai tabel nyata, dan join kelas memakai INSERT (bukan upsert yang butuh izin UPDATE).
+  - **Profil menjadi sumber partner.** Settings web + mobile kini mengisi topik belajar, lokasi, dan waktu tersedia; `study_partners` hanya menampilkan user dengan topik dan tidak menampilkan diri sendiri. View memakai `security_invoker` agar RLS profil berlaku.
+  - **Registrasi menyimpan gender lewat metadata** trigger `handle_new_user`, jadi tetap tersimpan meski email belum dikonfirmasi.
+  - **Dokumentasi setup dirapikan:** `supabase/setup-lengkap.sql` menjadi jalur utama; `schema.sql` memuat kolom/view partner; panduan production tanpa data demo ada di `supabase/README.md`.
+  - **Katalog kursus tetap statis di frontend.** Tabel/seed `courses` dihapus dari kontrak backend; progress kursus lokal.
+
+- **3.6 — 2026-12-10**
+  - **Landing/onboarding mobile sebelum login.** Route `/` mobile kini berisi hero brand, kutipan, lima fondasi, CTA masuk, dan mode demo; pengguna yang sudah login langsung diarahkan ke Dashboard, sedangkan pengguna yang logout kembali ke landing.
+  - **Route auth mobile dipisah ke `/login`.** Guard tab dan logout memakai alur landing → login → Dashboard; layar login tetap punya tombol Kembali dan akses demo.
+  - **Polish web di lebar mobile.** Dashboard memakai padding kiri-kanan yang konsisten, logo top bar diberi badge gelap, filter kursus bisa digeser satu baris, header landing ikut ter-scroll, dan kartu lima fondasi dipadatkan.
+
+- **3.5 — 2026-12-10**
+  - **Paritas visual mobile dengan web.** Halaman pra-login mobile memakai latar hitam, logo putih, toggle Login/Daftar, dan CTA demo seperti web; setelah login, mobile memakai top bar (logo, judul, logout), hero sapaan di Dashboard, dan floating dark tab bar dengan pill aktif membulat.
+  - **Auth mobile** menambah pendaftaran Supabase (`signUpWithPassword`) dengan fallback demo, dan status bar mengikuti sesi (light pra-login, dark setelah login).
+  - Logo web (`logo-full.png`, `logo-mark.png`) dipakai ulang sebagai aset mobile.
+
+- **3.4 — 2026-12-10**
+  - **Mobile tersambung ke kontrak backend yang sama.** Service layer di `mobile/src/lib/services/` (auth, class, chat, partner, voice, discord) memanggil Supabase dan voice API memakai `EXPO_PUBLIC_*`; tanpa env, app tetap jatuh ke mode demo AsyncStorage.
+  - **Identitas mobile ikut aturan web:** `userId` = handle slug; service mengubah handle↔uuid. `ClassReview`, participants, weekly member, pesan, dan reminder memakai `userId`.
+  - **Penautan Discord di Settings mobile:** status, isian user ID (validasi snowflake), lepas tautan, plus catatan mode demo.
+  - **Voice gate di mobile:** kartu `VoiceRoomCard` di detail kelas online dan Schedule memanggil `fetchVoiceStatus`/`joinVoice`/`leaveVoice`; bila bot belum siap atau Discord belum ditautkan, UI membuka Discord manual dengan pesan jelas.
+  - **Messages mobile** memuat kontak dari peserta kelas dan memakai tabel `messages` saat Supabase aktif.
 
 - **3.3 — 2026-12-07**
   - **Penautan akun Discord** (`src/lib/discord-link.ts`): OAuth lewat Supabase `linkIdentity({ provider: 'discord' })`, plus jalur manual dengan validasi snowflake (17–20 digit, di bawah batas Discord). ID yang sama tidak bisa dipakai dua profil (`discord_id` unik).
@@ -43,7 +67,7 @@
 - **2.9 — 2026-12-07**
   - **Supabase dipakai sebagai auth dan database.** Login/registrasi kini lewat Supabase Auth (`src/lib/auth-service.ts`); tanpa `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` aplikasi kembali ke mode lokal. Password akhirnya diverifikasi server.
   - **Kelas pindah ke Postgres.** Tabel `classes`, `class_members`, `class_reviews` menggantikan `study_classes_v1`. `src/lib/class-service.ts` memetakan uuid ke slug handle sehingga tipe `CommunityClass` dan seluruh UI lama tetap jalan. Buka kelas, join, decline, review, dan restart minggu menulis langsung ke database.
-  - **RLS + GRANT.** RLS menyaring baris; GRANT membuka akses tabel — keduanya wajib. `courses` dan `class_reviews` boleh dibaca anon; `profiles`, `classes`, `class_members` hanya untuk user login.
+  - **RLS + GRANT.** RLS menyaring baris; GRANT membuka akses tabel — keduanya wajib. `class_reviews` boleh dibaca anon; `profiles`, `classes`, `class_members` hanya untuk user login.
   - **Profil dibuat otomatis** lewat trigger `handle_new_user` + backfill untuk user lama (`supabase/fix-profiles.sql`).
   - **Masih di localStorage/AsyncStorage:** sesi belajar (Schedule), Messages, dan seluruh app mobile. Mobile belum tersambung ke Supabase.
   - **Bot Discord belum aktif.** `server/` siap, tetapi token, server ID, role ID, dan peta channel belum diisi.
@@ -121,7 +145,7 @@ konsistensi, tidak ada jadwal tetap, dan tidak ada ruang komunitas untuk berlati
 
 ### Fitur inti (sudah ada di aplikasi)
 
-- Landing page dengan parallax hero, brand, lima fondasi, dan CTA login.
+- Landing page web dengan parallax hero, brand, lima fondasi, dan CTA login; landing mobile menjadi onboarding pra-login dengan mode demo.
 - Login/registrasi lokal + mode demo cepat.
 - Dashboard: hero carousel, statistik, chart jam belajar, kursus aktif, kelas mendatang, widget jam & cuaca, kartu buka kelas.
 - Study partners: pencarian topik, AI matchmaking, kartu kelas komunitas, join/accept kelas, jadwalkan sesi, join voice.
@@ -173,15 +197,17 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 
 ### 5.1 Landing (`/`)
 
-- Hero parallax + brand logo.
+- Hero parallax + brand logo di web; landing mobile memakai hero ringkas dengan logo, judul, dan dua CTA.
 - Blok **"The Standalone Way"** (English) + kutipan.
 - Lima fondasi: Learn, Match, Schedule, Connect, Grow.
-- CTA login/workspace.
+- CTA login/workspace di web; CTA **Masuk** dan **Coba mode demo** di mobile.
+- Pengguna mobile yang sudah punya sesi langsung diarahkan ke Dashboard; pengguna anonim melihat onboarding.
 - Footer brand.
 
 ### 5.2 Authentication & Session (`/login`)
 
 - Login/registrasi lokal (nama, username/handle, email, password, gender).
+- Mobile memakai route `/login` terpisah dari landing; tombol **Kembali** kembali ke onboarding.
 - Mode register menyertakan pilihan **Cowok/Cewek** dan pratinjau avatar ilustrasi Micah yang berbeda per nama pengguna.
 - "Quick demo" memakai `DEFAULT_USER` (Muhe).
 - Sesi diverifikasi server lewat Supabase Auth (sejak 2.9); `standalone_session_v1` hanya cache profil untuk tampilan.
@@ -209,6 +235,9 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 - Daftar kelas yang diikuti user.
 - Katalog kelas komunitas dengan filter/pencarian topik, host, atau lokasi.
 - Detail kelas, join/decline, review setelah selesai.
+- **Katalog kursus (Learn Figma, dsb.) adalah konten statis frontend** di
+  `src/data/study-seed.ts` + `mobile/src/data/study-seed.ts`; tidak ada tabel
+  `courses` di Supabase. Progress kursus juga lokal.
 
 ### 5.6 Schedule / Planner
 
@@ -235,8 +264,9 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 ### 5.9 Settings
 
 - Lihat/ubah nama, username, bio, karakter avatar (Cowok/Cewek; pratinjau avatar Micah berbeda per nama), dan **gaya belajar**.
+- **Topik belajar, lokasi, dan waktu tersedia** (dipisah koma untuk topik) menjadikan profil sumber data `study_partners`; minimal satu topik agar muncul sebagai partner.
 - Gaya belajar: Terstruktur, Santai, Pagi, Malam, Fokus dalam, Suka diskusi (multi-pilih).
-- Simpan ke sesi & localStorage.
+- Simpan ke sesi & localStorage; saat Supabase aktif, simpan ke `profiles` (termasuk `topics`, `location`, `availability`).
 - Header seragam dengan deskripsi singkat.
 
 ### 5.10 AI Agent (rule-based co-pilot)
@@ -284,23 +314,29 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 | Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | UI web |
 | Ikon | lucide-react 0.475 (web), `@expo/vector-icons` (mobile) | Ikon UI |
 | Animasi landing | GSAP + ScrollTrigger, Lenis | Parallax hero |
-| State | React state + localStorage/AsyncStorage + Supabase (auth & kelas) | Persisten lokal, data kelas di server |
+| State | React state + localStorage/AsyncStorage + Supabase (auth & data) | Persisten lokal, data komunitas di server |
 | Auth | Supabase Auth (email + password) | Verifikasi password di server |
-| Database | Supabase Postgres (Singapore) + RLS | `profiles`, `courses`, `classes`, `class_members`, `class_reviews`, `study_sessions`, `messages` |
+| Database | Supabase Postgres (Singapore) + RLS | `profiles`, `study_partners`, `classes`, `class_members`, `class_reviews`, `study_sessions`, `messages` |
 | Bot Discord | Express + discord.js di `server/` | Voice gate lewat role sementara (belum aktif) |
 | Deploy | Vercel (SPA) + Supabase + Railway untuk bot | Hosting web, data, dan bot |
 
-**Catatan:** sejak 2.9 properti utama sudah di server. Yang masih lokal: sesi
-belajar, Messages, dan seluruh app mobile. Mode tanpa Supabase tetap tersedia
-untuk demo offline.
+**Catatan:** properti utama ada di server. Yang masih lokal di web: sesi
+belajar (Schedule) dan cache profil. Mobile memakai service Supabase yang sama
+(auth, kelas, review, pesan, partner) dan tetap punya mode demo AsyncStorage.
 
-**Konfigurasi:** salin `.env.example` ke `.env.local` dan isi `VITE_SUPABASE_URL`
+**Konfigurasi web:** salin `.env.example` ke `.env.local` dan isi `VITE_SUPABASE_URL`
 serta `VITE_SUPABASE_ANON_KEY`. Anon key aman di browser karena RLS; service_role
 tidak boleh dipakai di frontend.
 
-**Skema database:** `supabase/schema.sql` (tabel + RLS + GRANT + trigger profil),
-`supabase/seed.sql` (katalog kursus), dan patch `fix-policies.sql`,
-`fix-grants.sql`, `fix-profiles.sql` untuk project yang dibuat sebelum 2.9.
+**Konfigurasi mobile:** salin `mobile/.env.example` ke `mobile/.env` dan isi
+`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, dan opsional
+`EXPO_PUBLIC_VOICE_API_URL`. Tanpa env tersebut mobile berjalan dalam mode demo
+lokal; fitur Discord tetap bisa dibuka manual lewat undangan.
+
+**Skema database:** `supabase/schema.sql` (tabel + RLS + GRANT + trigger profil +
+view partner), `supabase/setup-lengkap.sql` (versi demo satu kali jalan), dan patch
+`fix-policies.sql`, `fix-grants.sql`, `fix-profiles.sql` untuk project lama.
+Tidak ada seed database untuk katalog kursus karena datanya statis di frontend.
 
 **Aset avatar:** mengikuti *Avatar Illustration System* karya Micah Lanier
 (via DiceBear `micah`), lisensi **CC BY 4.0**. Setiap SVG menyimpan metadata
@@ -339,7 +375,8 @@ mobile/                          # companion app (Expo)
 └── src/
     ├── app/                     # file-based routes (expo-router)
     │   ├── _layout.tsx          # StoreProvider + Stack + toast
-    │   ├── index.tsx            # login / demo
+    │   ├── index.tsx            # landing / onboarding
+    │   ├── login.tsx            # login / daftar / demo
     │   ├── (tabs)/              # dashboard, courses, partners, schedule, messages, settings
     │   ├── class/[id].tsx       # detail kelas
     │   ├── open-class.tsx       # buka kelas
@@ -363,7 +400,7 @@ public/
 - `StudySession`: id, topic, partnerId, partnerName, date, time, mode, location.
 - `CommunityClass`: id, topic, hostId, hostName, hostHandle, date, time, mode, channel?, location?, seats, participants[] (userId), note?, reviews?, cycleStartedAt?, weeklyMembers? (userId).
 - `ClassReview`: userId, userName, rating, comment?.
-- `StandaloneSessionUser`: userId, name, handle, email, bio, gender? (`male` | `female`), learningStyles? (`structured` | `casual` | `morning` | `evening` | `deep-focus` | `discussion`).
+- `StandaloneSessionUser`: userId, name, handle, email, bio, gender? (`male` | `female`), learningStyles? (`structured` | `casual` | `morning` | `evening` | `deep-focus` | `discussion`), topics? (`string[]`), location?, availability?.
 
 **Identitas pengguna memakai `userId`, bukan nama.** `participants`, `weeklyMembers`, `reviews[].userId`, dan `hostId` menyimpan userId (slug dari handle, mis. `maya-putri`, `muhe`). Nama hanya untuk tampilan, diselesaikan lewat `displayNameFor(userId)`; `userName` tetap disimpan di review sebagai label agar tidak berubah saat profil di-rename. Ini menyiapkan migrasi ke database: foreign key cukup memakai userId.
 
@@ -374,7 +411,7 @@ Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 ## 9. Non-Functional Requirements
 
 - **Build & lint:** `npm run build` (`tsc --noEmit && vite build`) dan `npm run lint` harus hijau.
-- **Responsive:** mobile, tablet, desktop (dashboard dua kolom di `xl`). Mobile companion memakai top bar + bottom tab bar dengan safe-area.
+- **Responsive:** mobile, tablet, desktop (dashboard dua kolom di `xl`). Web di lebar ponsel memakai padding tepi konsisten dan filter kursus satu baris yang bisa digeser; mobile companion memakai landing pra-login, top bar, dan bottom tab bar dengan safe-area.
 - **Mobile build:** typecheck `npx tsc --noEmit` di `mobile/` harus hijau; dependency Expo dipasang lewat `npx expo install`.
 - **Aksesibilitas:** target WCAG 2.2 AA. Modal punya `aria-label`, fokus awal, dan Escape; toast `role="status"`; input/select punya label; notifikasi punya `aria-expanded`/`aria-controls`; carousel pause saat hover/fokus dan menghormati `prefers-reduced-motion`.
 - **Performance:** route di-*lazy-load*; chunk vendor dipisah; gambar diberi dimensi + `loading`/`decoding`; total CSS 54,37 kB (gzip 9,75 kB).

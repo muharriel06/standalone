@@ -49,7 +49,7 @@ export default function OpenClassScreen() {
     setError('');
   };
 
-  const submit = () => {
+  const submit = async () => {
     const cleanTopic = topic.trim();
     if (!cleanTopic) {
       setError('Tulis topik kelas dulu.');
@@ -69,7 +69,7 @@ export default function OpenClassScreen() {
     const cls: CommunityClass = {
       id: `class-${Date.now()}`,
       topic: cleanTopic,
-      hostId: user.handle,
+      hostId: user.userId,
       hostName: user.name,
       hostHandle: user.handle,
       date,
@@ -78,13 +78,13 @@ export default function OpenClassScreen() {
       channel: mode === 'Online' ? channel : undefined,
       location: mode === 'Offline' ? location.trim() || 'TBD' : undefined,
       seats: Math.max(2, Math.min(seats, 50)),
-      participants: [user.name],
-      weeklyMembers: [user.name],
+      participants: [user.userId],
+      weeklyMembers: [user.userId],
       cycleStartedAt: new Date().toISOString(),
       note: note.trim() || undefined,
     };
-    createClass(cls);
-    router.back();
+    const created = await createClass(cls);
+    if (created) router.back();
   };
 
   return (

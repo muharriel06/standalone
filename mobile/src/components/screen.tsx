@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, spacing } from '@/lib/theme';
@@ -9,14 +9,16 @@ export function Screen({
   scroll = true,
   refreshing = false,
   onRefresh,
+  topInset = true,
 }: {
   children: ReactNode;
   scroll?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
+  topInset?: boolean;
 }) {
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
+    <SafeAreaView edges={topInset ? ['top'] : []} style={styles.safe}>
       {scroll ? (
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -70,34 +72,34 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: 128,
-    gap: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: 112,
+    gap: spacing.xl,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'flex-end',
     gap: spacing.md,
-    marginBottom: spacing.xs,
   },
   kicker: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 10,
+    fontWeight: '500',
+    letterSpacing: 2.4,
     textTransform: 'uppercase',
     color: colors.faint,
-    marginBottom: 4,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    marginTop: 4,
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: -0.5,
     color: colors.ink,
   },
   subtitle: {
     marginTop: 4,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.muted,
   },
 });

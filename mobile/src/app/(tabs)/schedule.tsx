@@ -1,17 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PageHeader, Screen } from '@/components/screen';
-import { Button, EmptyState, Pill } from '@/components/ui';
-import { STANDALONE_DISCORD } from '@/data/study-seed';
 import { formatSessionDate } from '@/lib/helpers';
 import { useStore } from '@/lib/store';
-import { colors, radius, shadow, spacing } from '@/lib/theme';
+import { colors, radius, shadow } from '@/lib/theme';
 
 export default function ScheduleScreen() {
-  const { sessions, deleteSession } = useStore();
+  const { sessions, deleteSession, openDiscord } = useStore();
 
   const sorted = useMemo(
     () => [...sessions].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)),
@@ -19,62 +17,63 @@ export default function ScheduleScreen() {
   );
 
   const online = sessions.filter((session) => session.mode === 'Online').length;
-  const partners = new Set(sessions.map((session) => session.partnerId)).size;
+  const uniquePartners = new Set(sessions.map((session) => session.partnerId)).size;
 
   return (
-    <Screen>
+    <Screen topInset={false}>
       <PageHeader
         kicker="Planner"
         title="Study schedule"
-        subtitle="Semua sesi dengan study partner kamu dalam satu tempat."
+        subtitle="Keep every session with your study partners in one place."
         right={
           <Pressable
             onPress={() => router.push('/schedule-session')}
-            style={styles.addButton}
-            hitSlop={6}
+            style={({ pressed }) => [styles.newBtn, pressed && { opacity: 0.82 }]}
           >
-            <Ionicons name="add" size={18} color="#fff" />
+            <Ionicons name="calendar-outline" size={15} color="#ffffff" />
+            <Text style={styles.newBtnText}>New session</Text>
           </Pressable>
         }
       />
 
-      <View style={styles.stats}>
-        <StatCard value={`${sessions.length}`} label="Sesi mendatang" />
-        <StatCard value={`${partners}`} label="Study partner" />
-        <StatCard value={`${online}`} label="Sesi online" />
+      <View style={styles.statsStack}>
+        {[
+          ['Upcoming sessions', String(sessions.length)],
+          ['Study partners', String(uniquePartners)],
+          ['Online sessions', String(online)],
+        ].map(([label, value]) => (
+          <View key={label} style={styles.statCard}>
+            <Text style={styles.statValue}>{value}</Text>
+            <Text style={styles.statLabel}>{label}</Text>
+          </View>
+        ))}
       </View>
 
-      {sorted.length === 0 ? (
-        <EmptyState
-          icon="calendar-outline"
-          title="Belum ada sesi"
-          message="Cari study partner dan jadwalkan sesi pertamamu."
-          action={
-            <Button
-              label="New session"
-              icon="add"
-              onPress={() => router.push('/schedule-session')}
-            />
-          }
-        />
-      ) : (
-        <View style={{ gap: spacing.md }}>
-          {sorted.map((session) => {
+      <View style={styles.list}>
+        {sorted.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>No sessions yet</Text>
+            <Text style={styles.emptySub}>
+              Find a study partner and schedule your first session.
+            </Text>
+          </View>
+        ) : (
+          sorted.map((session) => {
             const date = formatSessionDate(session.date);
             return (
-              <View key={session.id} style={styles.session}>
+              <View key={session.id} style={styles.sessionCard}>
                 <View style={styles.dateBox}>
                   <Text style={styles.dateWeekday}>{date.weekday}</Text>
                   <Text style={styles.dateDay}>{date.day}</Text>
                   <Text style={styles.dateMonth}>{date.month}</Text>
                 </View>
 
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.sessionTitle} numberOfLines={1}>
                     {session.topic}{' '}
                     <Text style={styles.sessionPartner}>with {session.partnerName}</Text>
                   </Text>
-                  <View style={styles.sessionMeta}>
+                  <View style={styles.metaRow}>
                     <View style={styles.metaItem}>
                       <Ionicons name="time-outline" size={13} color={colors.muted} />
                       <Text style={styles.metaText}>{session.time}</Text>
@@ -85,82 +84,82 @@ export default function ScheduleScreen() {
                         {session.location}
                       </Text>
                     </View>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
-                    <Pill
-                      label={session.mode}
-                      tone={session.mode === 'Online' ? 'blue' : 'green'}
-                      icon={session.mode === 'Online' ? 'videocam-outline' : 'people-outline'}
-                    />
+                    <View
+                      style={[
+                        styles.modeBadge,
+                        {
+                          backgroundColor:
+                            session.mode === 'Online' ? colors.blueSoft : colors.greenSoft,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modeText,
+                          { color: session.mode === 'Online' ? colors.blue : colors.green },
+                        ]}
+                      >
+                        {session.mode}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
-                <View style={{ gap: spacing.sm, alignItems: 'flex-end' }}>
-                  {session.mode === 'Online' ? (
-                    <Pressable
-                      onPress={() => Linking.openURL(STANDALONE_DISCORD.inviteUrl)}
-                      style={styles.voiceButton}
-                    >
-                      <Ionicons name="mic" size={13} color="#fff" />
-                      <Text style={styles.voiceText}>Join</Text>
-                    </Pressable>
-                  ) : null}
-                  <Pressable onPress={() => deleteSession(session.id)} hitSlop={8} style={styles.trash}>
-                    <Ionicons name="trash-outline" size={16} color={colors.faint} />
+                {session.mode === 'Online' ? (
+                  <Pressable
+                    onPress={() => void openDiscord(session.location)}
+                    style={({ pressed }) => [styles.voiceButton, pressed && { opacity: 0.85 }]}
+                  >
+                    <Ionicons name="mic" size={13} color="#ffffff" />
+                    <Text style={styles.voiceText}>Join voice</Text>
                   </Pressable>
-                </View>
+                ) : null}
+
+                <Pressable
+                  onPress={() => void deleteSession(session.id)}
+                  hitSlop={8}
+                  style={styles.trashBtn}
+                  accessibilityLabel="Delete session"
+                >
+                  <Ionicons name="trash-outline" size={16} color={colors.faint} />
+                </Pressable>
               </View>
             );
-          })}
-        </View>
-      )}
-
-      <Pressable onPress={() => router.push('/(tabs)/partners')} style={styles.discover}>
-        <Ionicons name="people-outline" size={18} color={colors.ink} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.discoverTitle}>Cari study partner baru</Text>
-          <Text style={styles.discoverText}>8 partner siap belajar bareng.</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-      </Pressable>
+          })
+        )}
+      </View>
     </Screen>
   );
 }
 
-function StatCard({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={styles.statCard}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.dark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stats: {
+  newBtn: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ink,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  newBtnText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#ffffff',
+  },
+  statsStack: {
+    gap: 12,
   },
   statCard: {
-    flex: 1,
+    borderRadius: 20,
     backgroundColor: colors.card,
-    borderRadius: radius.md,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     ...shadow.card,
   },
   statValue: {
     fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+    fontWeight: '700',
     color: colors.ink,
   },
   statLabel: {
@@ -168,53 +167,75 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.muted,
   },
-  session: {
+  list: {
+    gap: 12,
+  },
+  emptyCard: {
+    borderRadius: 22,
+    backgroundColor: colors.card,
+    padding: 40,
+    alignItems: 'center',
+    ...shadow.card,
+  },
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  emptySub: {
+    marginTop: 4,
+    fontSize: 12,
+    color: colors.muted,
+    textAlign: 'center',
+  },
+  sessionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: 14,
+    borderRadius: 20,
     backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    padding: spacing.md,
+    padding: 16,
     ...shadow.card,
   },
   dateBox: {
     width: 56,
-    height: 60,
-    borderRadius: radius.md,
-    backgroundColor: colors.dark,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dateWeekday: {
-    fontSize: 8,
-    letterSpacing: 1,
+    fontSize: 9,
+    letterSpacing: 0.8,
     color: 'rgba(255,255,255,0.6)',
-    fontWeight: '600',
   },
   dateDay: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#fff',
-    lineHeight: 21,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#ffffff',
+    lineHeight: 20,
   },
   dateMonth: {
-    fontSize: 8,
+    fontSize: 9,
     color: 'rgba(255,255,255,0.6)',
-    fontWeight: '600',
   },
   sessionTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.ink,
   },
   sessionPartner: {
     fontWeight: '400',
     color: colors.faint,
   },
-  sessionMeta: {
+  metaRow: {
+    marginTop: 4,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    alignItems: 'center',
+    columnGap: 12,
+    rowGap: 4,
   },
   metaItem: {
     flexDirection: 'row',
@@ -223,42 +244,34 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 11,
-    color: colors.sub,
+    color: colors.muted,
+  },
+  modeBadge: {
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  modeText: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 9,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
   },
   voiceButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
+    borderRadius: radius.pill,
     backgroundColor: colors.discord,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: radius.pill,
   },
   voiceText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#ffffff',
   },
-  trash: {
-    padding: 4,
-  },
-  discover: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    ...shadow.card,
-  },
-  discoverTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  discoverText: {
-    marginTop: 1,
-    fontSize: 11,
-    color: colors.muted,
+  trashBtn: {
+    padding: 6,
   },
 });

@@ -20,14 +20,14 @@ export function StandaloneSite() {
   return (
     <div className="min-h-screen bg-black text-zinc-100">
       {/* Logo Standalone di kiri atas — tanpa latar, hanya logo */}
-      <div className="fixed top-5 left-6 z-50">
+      <div className="absolute top-5 left-6 z-50 md:fixed">
         <Link to="/" aria-label="Standalone" className="inline-flex items-center">
           <StandaloneBrand priority className="h-11 w-auto md:h-12" />
         </Link>
       </div>
 
       {/* Tidak ada navbar di landing page — tombol Login mengambang di kanan atas */}
-      <div className="fixed top-5 right-6 z-50">
+      <div className="absolute top-5 right-6 z-50 md:fixed">
         <Link
           to={authHref}
           onMouseEnter={() => setLoginHovered(true)}
@@ -66,18 +66,18 @@ export function StandaloneSite() {
               going.&rdquo;
             </h2>
 
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400 sm:mt-6 sm:text-lg">
               <span className="text-white">Standalone</span> is more than a course platform. It is
               a space to find the right study partners, schedule regular sessions, and keep your
               progress consistent — from the topics you learn to the people you grow with.
             </p>
 
             {/* 5 Fondasi Produk (PRD Sec 16) */}
-            <div className="mt-14 grid w-full gap-4 text-left sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mt-9 grid w-full gap-3 text-left sm:mt-14 sm:grid-cols-2 sm:gap-4 lg:grid-cols-5">
               {FIVE_FOUNDATIONS.map((item) => (
                 <div
                   key={item.name}
-                  className="rounded-2xl border border-white/10 bg-zinc-950/90 p-5 transition-colors hover:border-white/25"
+                  className="rounded-2xl border border-white/10 bg-zinc-950/90 p-4 transition-colors hover:border-white/25 sm:p-5"
                 >
                   <span className="font-mono text-[11px] text-zinc-500">{item.step}</span>
                   <h3 className="mt-2 text-lg font-semibold text-white">{item.name}</h3>
@@ -86,7 +86,7 @@ export function StandaloneSite() {
               ))}
             </div>
 
-            <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-4 sm:mt-12">
               <Link
                 to={authHref}
                 className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-black transition-opacity hover:opacity-90"

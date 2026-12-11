@@ -17,11 +17,13 @@ export default function LoginPage() {
   const [gender, setGender] = useState<StandaloneGender>('male');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const serverAuth = isSupabaseConfigured();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
 
     if (!serverAuth) {
       const cleanHandle = handle.startsWith('@') ? handle : `@${handle}`;
@@ -59,6 +61,10 @@ export default function LoginPage() {
     });
     setBusy(false);
     if (!result.ok) {
+      if (result.message?.includes('Cek email')) {
+        setNotice(result.message);
+        return;
+      }
       setError(result.message);
       return;
     }
@@ -91,7 +97,7 @@ export default function LoginPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-white">
             {mode === 'login' ? 'Masuk ke Standalone' : 'Buat Akun Standalone'}
           </h1>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mx-auto mt-2 max-w-sm text-pretty text-sm text-zinc-400">
             {mode === 'login'
               ? 'Lanjutkan belajar bersama study partner-mu.'
               : 'Daftar untuk mulai menemukan study partner dan sesi belajar.'}
@@ -220,6 +226,15 @@ export default function LoginPage() {
               />
             </div>
           </div>
+
+          {notice ? (
+            <p
+              role="status"
+              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-300"
+            >
+              {notice}
+            </p>
+          ) : null}
 
           {error ? (
             <p

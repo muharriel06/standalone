@@ -4,9 +4,9 @@ Ruang belajar bareng: temukan study partner, jadwalkan sesi mingguan, dan ikut a
 
 > *Learning is better together. Find your people. Show up, grow, and keep going.*
 
-Aplikasi berupa **SPA** yang memakai Supabase untuk auth dan data kelas. Tampilan
-partner, sesi belajar, dan percakapan masih memakai data seed + `localStorage`,
-jadi hanya berfungsi penuh sebagai prototipe alur.
+Aplikasi berupa **SPA** (web) + aplikasi **Expo** (mobile) yang memakai Supabase
+untuk auth, kelas, partner, sesi belajar, dan percakapan. Tanpa konfigurasi
+Supabase, web dan mobile jatuh ke mode demo berbasis data seed + `localStorage`.
 
 ## Stack
 
@@ -48,9 +48,11 @@ cp .env.example .env.local
 # isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY dari Settings -> API
 ```
 
-Lalu jalankan `supabase/schema.sql` dan `supabase/seed.sql` di SQL Editor project.
-Anon key aman di browser karena RLS; jangan pakai service_role di frontend.
-Detail ada di [`supabase/README.md`](./supabase/README.md).
+Lalu jalankan `supabase/setup-lengkap.sql` di SQL Editor project (tabel + RLS +
+partner + data demo). Untuk production tanpa data demo, cukup jalankan
+`supabase/schema.sql`; katalog kursus statis di frontend sehingga tidak perlu
+seed database. Anon key aman di browser karena RLS; jangan pakai service_role di
+frontend. Detail di [`supabase/README.md`](./supabase/README.md).
 
 ## Route
 
