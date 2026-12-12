@@ -58,7 +58,8 @@ echo "== 3. Verifikasi cepat =="
 URL="$(printf '%s' "$OUT" | grep -oE 'Production URL: *https://[a-z0-9.-]+' | grep -oE 'https://[a-z0-9.-]+' | head -1)"
 if [ -n "$URL" ]; then
   for path in / /login /app; do
-    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${URL}${path}" || echo 000)"
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${URL}${path}" 2>/dev/null)"
+    [ -z "$CODE" ] && CODE="000"
     echo "  ${path} -> HTTP ${CODE}"
   done
   echo "  produksi: $URL"
