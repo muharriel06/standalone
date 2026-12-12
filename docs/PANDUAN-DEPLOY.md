@@ -30,15 +30,32 @@ tidak cukup). Buktinya: `GET /v1/integrations/git-namespaces` mengembalikan daft
 
 Dua pilihan:
 
-1. **Minta pemilik repo** (Muhe) memasang app: https://github.com/apps/vercel → Install →
-   pilih repo `standalone`. Setelah itu jalankan `npx vercel git connect`, lalu set
-   Production Branch ke `naufal/frontend-v2` di Settings → Git.
-2. **Tanpa menunggu** (dipakai sekarang): satu perintah push + deploy
-   ```bash
-   bash scripts/push-deploy.sh "pesan commit"
-   ```
-   Skrip ini push ke branch, deploy produksi, lalu memverifikasi `/`, `/login`, `/app`
-   mengembalikan HTTP 200.
+**Status: aktif.** Repo `muharriel06/standalone` dimiliki akun lain sehingga Vercel tidak bisa
+mengaksesnya (GitHub App hanya terpasang di akun `Ponpay`). Solusi yang dipakai: **fork**.
+
+| Remote | Repo | Fungsi |
+| --- | --- | --- |
+| `origin` | `muharriel06/standalone` | kolaborasi tim, PR ke Muhe |
+| `fork` | `Ponpay/standalone` | **sumber auto-deploy Vercel** |
+
+- Production Branch Vercel: **`naufal/frontend-v2`** (bukan `main` — `main` masih versi lama).
+- Setiap push ke `naufal/frontend-v2` di remote `fork` → Vercel build & deploy otomatis.
+
+Alur harian:
+
+```bash
+git push origin HEAD:naufal/frontend-v2   # kirim ke repo tim (PR ke Muhe)
+git push fork  HEAD:naufal/frontend-v2    # memicu auto-deploy Vercel
+```
+
+Atau sekali jalan + verifikasi:
+
+```bash
+bash scripts/push-deploy.sh "pesan commit"
+```
+
+Kalau nanti Muhe memasang GitHub App Vercel di akunnya, repo tim bisa disambungkan langsung
+(`npx vercel git connect`) dan fork tidak diperlukan lagi.
 
 ---
 
