@@ -5,6 +5,24 @@ Tidak ada data seed: database kosong berarti UI menampilkan empty state, bukan d
 
 ---
 
+## 0a. Cara cepat (dua perintah)
+
+Semua berkas deploy sudah tersedia. Setelah `railway login` dan `npx vercel login`
+dilakukan **sekali** di mesin ini:
+
+```bash
+bash scripts/deploy-backend.sh    # backend Discord → Railway (Dockerfile + railway.json)
+bash scripts/deploy-frontend.sh   # web → Vercel (build + deploy produksi)
+```
+
+Skrip backend otomatis: cek login → pastikan `Dockerfile`/`railway.json` → buat project
+→ kirim variabel dari `server/.env` → `railway up` → tampilkan domain.
+Skrip frontend: build lokal dulu (gagal di sini = gagal di Vercel) → `vercel --prod`.
+
+Kalau ingin manual, lanjut ke langkah di bawah.
+
+---
+
 ## 0. Prasyarat
 
 - Repo sudah di GitHub: `muharriel06/standalone`.
@@ -64,6 +82,8 @@ Tidak ada data seed: database kosong berarti UI menampilkan empty state, bukan d
 2. Pada service, buka **Settings**:
    - Root Directory: `server`
    - Builder: **Dockerfile** (sudah tersedia di `server/Dockerfile`)
+   - `server/railway.json` sudah menetapkan builder Dockerfile, healthcheck
+     `/api/health`, dan restart `ON_FAILURE` — biasanya tidak perlu diatur manual.
 3. **Variables** (salin dari `server/.env.example`):
 
    | Name | Nilai |
