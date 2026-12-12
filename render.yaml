@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: standalone-backend
+    name: standalone-voicegate
     runtime: docker
     plan: free
     region: singapore
