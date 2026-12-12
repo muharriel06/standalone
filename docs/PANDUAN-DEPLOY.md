@@ -22,6 +22,24 @@ backend belum di-deploy; tombol voice jatuh ke link undangan Discord.
 
 Deploy ulang setelah mengubah env: `npx vercel --prod`.
 
+### Auto-deploy saat push
+
+`vercel git connect` **tidak bisa** dipakai selama repo `muharriel06/standalone` dimiliki akun
+lain: Vercel butuh **GitHub App** terpasang di akun pemilik repo (login connection GitHub saja
+tidak cukup). Buktinya: `GET /v1/integrations/git-namespaces` mengembalikan daftar kosong.
+
+Dua pilihan:
+
+1. **Minta pemilik repo** (Muhe) memasang app: https://github.com/apps/vercel → Install →
+   pilih repo `standalone`. Setelah itu jalankan `npx vercel git connect`, lalu set
+   Production Branch ke `naufal/frontend-v2` di Settings → Git.
+2. **Tanpa menunggu** (dipakai sekarang): satu perintah push + deploy
+   ```bash
+   bash scripts/push-deploy.sh "pesan commit"
+   ```
+   Skrip ini push ke branch, deploy produksi, lalu memverifikasi `/`, `/login`, `/app`
+   mengembalikan HTTP 200.
+
 ---
 
 ## 0a. Cara cepat (dua perintah)
