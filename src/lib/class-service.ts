@@ -7,7 +7,7 @@
 // (mis. "muhe"), sedangkan tabel memakai uuid. Konversi dilakukan di sini.
 
 import { getSupabase } from '@/lib/supabase';
-import type { ClassReview, CommunityClass } from '@/data/study-seed';
+import type { ClassReview, CommunityClass } from '@/lib/types';
 
 type ClassRow = {
   id: string;

@@ -1,14 +1,13 @@
 // Sinkronisasi profil dan sesi antara Supabase Auth dan state lokal.
 //
-// Mode fallback: bila Supabase belum dikonfigurasi, seluruh fungsi kembali ke
-// perilaku lama (localStorage saja) supaya aplikasi tetap bisa didemokan.
+// Supabase wajib dikonfigurasi: tidak ada lagi mode lokal/demo. Bila env belum
+// diisi, fungsi mengembalikan error yang jelas agar tidak ada data palsu.
 
 import {
   clearSessionUser,
   getSessionUser,
   setSessionUser,
   slugifyUser,
-  DEFAULT_USER,
   type StandaloneLearningStyle,
   type StandaloneSessionUser,
 } from '@/lib/auth-session';
@@ -79,7 +78,7 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
 
   const user: StandaloneSessionUser = {
     userId: row?.handle ? row.handle : slugifyUser(authUser.email ?? authUser.id),
-    name: row?.display_name ?? authUser.email?.split('@')[0] ?? DEFAULT_USER.name,
+    name: row?.display_name ?? authUser.email?.split('@')[0] ?? '',
     handle,
     email: authUser.email ?? '',
     bio: row?.bio ?? '',
@@ -99,7 +98,7 @@ async function profileFromAuth(): Promise<StandaloneSessionUser | null> {
 
 export async function signInWithPassword(email: string, password: string): Promise<AuthResult> {
   const supabase = getSupabase();
-  if (!supabase) return { ok: true, user: getSessionUser() };
+  if (!supabase) return { ok: false, message: 'Supabase belum dikonfigurasi' };
 
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   if (error) return { ok: false, message: error.message };
@@ -119,7 +118,7 @@ export async function signUpWithPassword(input: {
   gender: 'male' | 'female';
 }): Promise<AuthResult> {
   const supabase = getSupabase();
-  if (!supabase) return { ok: true, user: null };
+  if (!supabase) return { ok: false, message: 'Supabase belum dikonfigurasi' };
 
   const handle = slugifyUser(input.handle);
 
@@ -162,12 +161,12 @@ export async function signOut(): Promise<void> {
 }
 
 export async function restoreSession(): Promise<StandaloneSessionUser | null> {
-  if (!isSupabaseConfigured()) return getSessionUser();
+  if (!isSupabaseConfigured()) return null;
   try {
     const user = await profileFromAuth();
     if (user) return user;
   } catch {
-    // jatuh ke localStorage di bawah
+    // Sesi lokal hanya dipakai untuk hydrate UI; data tetap dari Supabase.
   }
   return getSessionUser();
 }
@@ -175,7 +174,7 @@ export async function restoreSession(): Promise<StandaloneSessionUser | null> {
 export async function saveProfile(user: StandaloneSessionUser): Promise<AuthResult> {
   const supabase = getSupabase();
   setSessionUser(user);
-  if (!supabase) return { ok: true, user };
+  if (!supabase) return { ok: false, message: 'Supabase belum dikonfigurasi' };
 
   const { data: sessionData } = await supabase.auth.getSession();
   const authUser = sessionData.session?.user;

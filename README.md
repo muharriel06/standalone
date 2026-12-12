@@ -5,8 +5,9 @@ Ruang belajar bareng: temukan study partner, jadwalkan sesi mingguan, dan ikut a
 > *Learning is better together. Find your people. Show up, grow, and keep going.*
 
 Aplikasi berupa **SPA** (web) + aplikasi **Expo** (mobile) yang memakai Supabase
-untuk auth, kelas, partner, sesi belajar, dan percakapan. Tanpa konfigurasi
-Supabase, web dan mobile jatuh ke mode demo berbasis data seed + `localStorage`.
+untuk auth, kelas, partner, sesi belajar, percakapan, dan katalog kursus.
+**Tidak ada data seed maupun mode demo**: database kosong berarti UI menampilkan
+empty state. Panduan deploy ada di [`docs/PANDUAN-DEPLOY.md`](./docs/PANDUAN-DEPLOY.md).
 
 ## Stack
 
@@ -40,34 +41,34 @@ Tidak ada test runner. Verifikasi visual dilakukan manual lewat `dev`/`preview`.
 
 ### Konfigurasi Supabase
 
-Login dan data kelas memakai Supabase. Tanpa konfigurasi, aplikasi jatuh ke mode
-lokal (localStorage) supaya demo tetap bisa jalan.
+Semua data berasal dari Supabase. Tanpa konfigurasi, login ditolak dengan pesan
+"Backend belum dikonfigurasi" — aplikasi tidak menyimpan data palsu di browser.
 
 ```bash
 cp .env.example .env.local
 # isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY dari Settings -> API
 ```
 
-Lalu jalankan `supabase/setup-lengkap.sql` di SQL Editor project (tabel + RLS +
-partner + data demo). Untuk production tanpa data demo, cukup jalankan
-`supabase/schema.sql`; katalog kursus statis di frontend sehingga tidak perlu
-seed database. Anon key aman di browser karena RLS; jangan pakai service_role di
-frontend. Detail di [`supabase/README.md`](./supabase/README.md).
+Lalu jalankan `supabase/setup-produksi.sql` di SQL Editor project (tabel + RLS +
+view partner, tanpa data demo). Katalog kursus ada di tabel `courses` dan sengaja
+kosong setelah setup — isi lewat Table Editor bila perlu. Anon key aman di browser
+karena RLS; jangan pakai service_role di frontend. Detail di
+[`supabase/README.md`](./supabase/README.md).
 
 ## Route
 
 | Path | Halaman |
 | --- | --- |
 | `/` | Landing (parallax hero, lima fondasi, CTA) |
-| `/login` | Login, registrasi lokal, dan quick demo |
+| `/login` | Login dan registrasi (Supabase Auth) |
 | `/app` | Dashboard (partners, courses, planner, messages, settings) |
 | `*` | Redirect ke `/` |
 
 ## Fitur
 
 - **Landing** dengan hero parallax, brand Standalone, dan lima fondasi (Learn, Match, Schedule, Connect, Grow).
-- **Auth lokal** dengan profil, gender, dan gaya belajar; mode demo memakai `DEFAULT_USER` ("Muhe").
-- **Dashboard** dengan hero carousel (greeting, AI co-pilot, Discord, top-rated class, host class), statistik, chart jam belajar, kursus aktif, kelas mendatang, jam & cuaca demo.
+- **Auth Supabase** dengan profil, gender, gaya belajar, topik, lokasi, dan penautan Discord.
+- **Dashboard** dengan hero carousel (greeting, AI co-pilot, Discord, top-rated class, host class), statistik, chart jam belajar dari sesi nyata, kursus aktif, kelas mendatang.
 - **Study partners** dengan pencarian topik/host/lokasi dan **AI matchmaking** rule-based: ranking kelas, alasan kompatibilitas, reminder sesi, dan saran topik.
 - **Courses** untuk kelas yang diikuti dan katalog kelas komunitas.
 - **Planner** untuk sesi upcoming/completed.
@@ -97,13 +98,12 @@ Ruang lingkup AI dibatasi pada **reminder**, **saran**, dan **kompatibilitas** �
 
 ## Data & persistensi
 
-Kunci `localStorage`:
+Semua data aplikasi dibaca dan ditulis ke Supabase lewat `src/lib/*-service.ts`:
+`class-service`, `chat-service`, `partner-service`, `course-service`, `auth-service`.
 
-- `standalone_session_v1` — sesi user.
-- `study_sessions_v1` — sesi belajar.
-- `study_classes_v1` — kelas komunitas (review + weekly membership).
-
-Reset data: hapus ketiga kunci tersebut dari DevTools.
+Satu-satunya kunci `localStorage` adalah `standalone_session_v1` — cache profil
+untuk hydrate UI sebelum sesi Supabase selesai dipulihkan. Menghapusnya hanya
+mengeluarkan user dari tampilan; data di server tidak terpengaruh.
 
 ## Struktur source
 
@@ -119,11 +119,18 @@ src/
 │   ├── study-dashboard.tsx      # seluruh UI dashboard
 │   └── ui/parallax-scrolling.tsx
 ├── data/
-│   ├── study-seed.ts            # courses, partners, sessions, classes, discord
-│   └── standalone-seed.ts       # FIVE_FOUNDATIONS
+│   └── landing-content.ts       # FIVE_FOUNDATIONS (copy landing, bukan data seed)
 ├── lib/
-│   ├── ai-agent.ts              # saran AI rule-based
-│   ├── auth-session.ts          # sesi + gender + gaya belajar
+│   ├── types.ts                 # tipe domain (Course, Partner, Session, Class)
+│   ├── config.ts                # identitas Discord (bukan data pengguna)
+│   ├── ai-agent.ts              # saran AI rule-based + kosakata topik dinamis
+│   ├── auth-service.ts          # login/registrasi Supabase
+│   ├── auth-session.ts          # cache sesi + gender + gaya belajar
+│   ├── class-service.ts         # kelas, anggota, review
+│   ├── chat-service.ts          # sesi belajar + pesan
+│   ├── course-service.ts        # katalog kursus dari tabel `courses`
+│   ├── partner-service.ts       # study partner dari view `study_partners`
+│   ├── voice-service.ts         # voice gate backend Discord
 │   ├── date.ts                  # helper tanggal lokal
 │   └── utils.ts
 └── pages/login.tsx

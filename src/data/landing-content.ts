@@ -1,3 +1,5 @@
+// Konten landing page. Bukan data pengguna — bagian dari copy produk.
+
 export const FIVE_FOUNDATIONS = [
   {
     step: '01',

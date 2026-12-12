@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { ParallaxComponent } from '@/components/ui/parallax-scrolling';
 import { StandaloneBrand } from '@/components/standalone-logo';
-import { FIVE_FOUNDATIONS } from '@/data/standalone-seed';
+import { FIVE_FOUNDATIONS } from '@/data/landing-content';
 import { getSessionUser } from '@/lib/auth-session';
 
 export function StandaloneSite() {

@@ -3,17 +3,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Lock, Mail, User } from 'lucide-react';
 import { StandaloneBrand } from '@/components/standalone-logo';
 import { AvatarIllustration } from '@/components/avatar-illustration';
-import { DEFAULT_USER, setSessionUser, slugifyUser, type StandaloneGender } from '@/lib/auth-session';
+import type { StandaloneGender } from '@/lib/auth-session';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { signInWithPassword, signUpWithPassword } from '@/lib/auth-service';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('Muhe');
-  const [handle, setHandle] = useState('@muhe');
-  const [email, setEmail] = useState('muhe@standalone.com');
-  const [password, setPassword] = useState('standalone123');
+  const [name, setName] = useState('');
+  const [handle, setHandle] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [gender, setGender] = useState<StandaloneGender>('male');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,16 +26,7 @@ export default function LoginPage() {
     setNotice(null);
 
     if (!serverAuth) {
-      const cleanHandle = handle.startsWith('@') ? handle : `@${handle}`;
-      setSessionUser({
-        userId: slugifyUser(cleanHandle.trim() || name.trim() || DEFAULT_USER.userId),
-        name: name.trim() || DEFAULT_USER.name,
-        handle: cleanHandle.trim() || DEFAULT_USER.handle,
-        email: email.trim() || DEFAULT_USER.email,
-        bio: DEFAULT_USER.bio,
-        gender,
-      });
-      navigate('/app');
+      setError('Backend belum dikonfigurasi. Hubungi admin untuk mengisi kredensial Supabase.');
       return;
     }
 
@@ -71,10 +62,6 @@ export default function LoginPage() {
     navigate('/app');
   };
 
-  const handleQuickDemo = () => {
-    setSessionUser(DEFAULT_USER);
-    navigate('/app');
-  };
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-black px-6 py-8 text-zinc-100">
@@ -255,24 +242,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-zinc-500">
-          <span className="h-px flex-1 bg-white/10" />
-          atau
-          <span className="h-px flex-1 bg-white/10" />
-        </div>
-
-        <button
-          type="button"
-          onClick={handleQuickDemo}
-          className="mt-4 w-full rounded-full border border-white/15 bg-white/[0.04] py-2.5 font-mono text-xs text-zinc-200 transition-colors hover:border-white/35 hover:bg-white/10"
-        >
-          {serverAuth ? 'Masuk cepat tanpa akun (mode demo)' : 'Masuk cepat sebagai @muhe'}
-        </button>
-        <p className="mt-3 text-center text-[11px] leading-relaxed text-zinc-500">
-          {serverAuth
-            ? 'Mode demo tidak menyimpan data ke server — hanya di browser ini.'
-            : 'Supabase belum dikonfigurasi. Login masih lokal (tanpa verifikasi password).'}
-        </p>
       </main>
 
       <footer className="standalone-credits pb-0">

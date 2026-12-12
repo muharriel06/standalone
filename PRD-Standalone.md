@@ -3,10 +3,10 @@
 ## Product Requirements Document (PRD)
 
 **Ruang belajar bareng: study partner + kelas komunitas mingguan**\
-**Versi:** 3.7\
-**Update terakhir:** 2026-12-11\
+**Versi:** 4.0\
+**Update terakhir:** 2026-12-12\
 **Status:** Living document\
-**Deployment:** SPA di Vercel (Hobby) + Expo mobile + Supabase (auth, kelas, partner, sesi, pesan) + backend Discord (Railway, belum aktif)
+**Deployment:** SPA di Vercel (Hobby) + Supabase (auth, kelas, partner, sesi, pesan, kursus) + backend Discord (Railway, siap deploy)
 
 > **Aturan dokumen hidup:** Setiap kali kita mengubah arah, tujuan, ruang lingkup,
 > aturan bisnis, atau alur utama produk, PRD ini WAJIB langsung diperbarui pada
@@ -15,6 +15,33 @@
 ---
 
 ## 0. Changelog Arah Produk
+
+- **4.0 — 2026-12-12**
+  - **Semua data seed dihapus dari web.** `src/data/study-seed.ts` tidak ada lagi:
+    `CURRENT_COURSES`, `COURSES`, `PARTNERS`, `INITIAL_SESSIONS`, `INITIAL_CLASSES`,
+    `WEEKLY_HOURS`, `MONTHLY_HOURS`, `COURSE_TOPICS`, `PARTNER_ROOM`, `STANDALONE_DISCORD`,
+    dan `MOCK_THREADS` dibuang. Tipe domain pindah ke `src/lib/types.ts`; copy landing
+    (`FIVE_FOUNDATIONS`) pindah ke `src/data/landing-content.ts` karena itu konten
+    produk, bukan data contoh.
+  - **Tidak ada lagi mode demo/lokal.** `DEFAULT_USER` ("Muhe") dihapus, tombol
+    "masuk cepat tanpa akun" di `/login` dihapus, dan `auth-service` menolak login
+    dengan pesan jelas bila Supabase belum dikonfigurasi. `study_sessions_v1` dan
+    `study_classes_v1` berhenti dipakai; satu-satunya kunci yang tersisa adalah
+    `standalone_session_v1` (cache profil untuk hydrate UI).
+  - **Katalog kursus jadi data nyata.** Tabel `public.courses` dipakai lewat
+    `src/lib/course-service.ts`; katalog kosong = empty state.
+  - **Kosakata AI dibangun dari data.** `topicVocabulary()` di `ai-agent.ts`
+    menggantikan `COURSE_TOPICS`/`PARTNERS` statis; `rankClasses`, `suggestTopics`,
+    dan `suggestClassDraft` menerima `vocab` dari kelas + partner + kursus nyata.
+  - **Chart jam belajar dihitung dari sesi.** `buildStudyHours()` menjumlahkan
+    `study_sessions` per hari/minggu, bukan angka contoh.
+  - **Channel Discord dari backend.** `STANDALONE_DISCORD.channels` diganti
+    `voiceInfo.channels`; nama server/undangan jadi konstanta produk di
+    `src/lib/config.ts`. Buka kelas mode online ditolak bila backend belum
+    menyediakan channel.
+  - **Siap deploy.** `server/Dockerfile` + `server/.dockerignore`, panduan
+    `docs/PANDUAN-DEPLOY.md`, dan SQL produksi tanpa data demo
+    (`supabase/setup-produksi.sql`). File demo dipindah ke `supabase/demo/`.
 
 - **3.7 — 2026-12-11**
   - **Kontrak backend siap produksi.** Service web + mobile tidak lagi mempertahankan data seed partner saat Supabase aktif; partner kosong menampilkan empty state, bukan data palsu. Sesi/pesan memakai tabel nyata, dan join kelas memakai INSERT (bukan upsert yang butuh izin UPDATE).
@@ -137,7 +164,7 @@ konsistensi, tidak ada jadwal tetap, dan tidak ada ruang komunitas untuk berlati
 
 - Bukan platform kursus berbayar/marketplace.
 - Bukan aplikasi journaling atau publikasi tulisan (arah lama sudah diganti).
-- Belum ada backend, database, atau realtime sungguhan (masih localStorage).
+- Realtime (Supabase Realtime) dan notifikasi push belum ada; refresh masih manual.
 
 ---
 
@@ -235,9 +262,9 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 - Daftar kelas yang diikuti user.
 - Katalog kelas komunitas dengan filter/pencarian topik, host, atau lokasi.
 - Detail kelas, join/decline, review setelah selesai.
-- **Katalog kursus (Learn Figma, dsb.) adalah konten statis frontend** di
-  `src/data/study-seed.ts` + `mobile/src/data/study-seed.ts`; tidak ada tabel
-  `courses` di Supabase. Progress kursus juga lokal.
+- **Katalog kursus dibaca dari tabel `courses`** lewat `src/lib/course-service.ts`.
+  Tabel sengaja kosong setelah setup; UI menampilkan empty state sampai admin
+  mengisi baris kursus. Tidak ada lagi daftar kursus di kode frontend.
 
 ### 5.6 Schedule / Planner
 
@@ -314,9 +341,9 @@ Host belum berupa role formal terpisah; status host melekat pada `hostId`/`hostN
 | Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | UI web |
 | Ikon | lucide-react 0.475 (web), `@expo/vector-icons` (mobile) | Ikon UI |
 | Animasi landing | GSAP + ScrollTrigger, Lenis | Parallax hero |
-| State | React state + localStorage/AsyncStorage + Supabase (auth & data) | Persisten lokal, data komunitas di server |
+| State | React state + Supabase (sumber tunggal data) + cache sesi di localStorage | Tidak ada data seed/demo; DB kosong = empty state |
 | Auth | Supabase Auth (email + password) | Verifikasi password di server |
-| Database | Supabase Postgres (Singapore) + RLS | `profiles`, `study_partners`, `classes`, `class_members`, `class_reviews`, `study_sessions`, `messages` |
+| Database | Supabase Postgres (Singapore) + RLS | `profiles`, `study_partners`, `classes`, `class_members`, `class_reviews`, `study_sessions`, `messages`, `courses` |
 | Bot Discord | Express + discord.js di `server/` | Voice gate lewat role sementara (belum aktif) |
 | Deploy | Vercel (SPA) + Supabase + Railway untuk bot | Hosting web, data, dan bot |
 
@@ -333,10 +360,12 @@ tidak boleh dipakai di frontend.
 `EXPO_PUBLIC_VOICE_API_URL`. Tanpa env tersebut mobile berjalan dalam mode demo
 lokal; fitur Discord tetap bisa dibuka manual lewat undangan.
 
-**Skema database:** `supabase/schema.sql` (tabel + RLS + GRANT + trigger profil +
-view partner), `supabase/setup-lengkap.sql` (versi demo satu kali jalan), dan patch
-`fix-policies.sql`, `fix-grants.sql`, `fix-profiles.sql` untuk project lama.
-Tidak ada seed database untuk katalog kursus karena datanya statis di frontend.
+**Skema database:** `supabase/setup-produksi.sql` (tabel + RLS + GRANT + trigger
+profil + view partner, **tanpa data demo**) adalah jalur deploy utama;
+`supabase/schema.sql` menjadi rujukan skema, dan patch `fix-policies.sql`,
+`fix-grants.sql`, `fix-profiles.sql` untuk project lama. Data demo untuk uji lokal
+dipisah di `supabase/demo/` dan tidak boleh dijalankan di project produksi.
+Katalog kursus memakai tabel `courses` yang diisi manual, bukan seed.
 
 **Aset avatar:** mengikuti *Avatar Illustration System* karya Micah Lanier
 (via DiceBear `micah`), lisensi **CC BY 4.0**. Setiap SVG menyimpan metadata
@@ -345,9 +374,10 @@ saat runtime.
 
 ### Kunci data (localStorage web / AsyncStorage mobile)
 
-- `standalone_session_v1` — cache profil user (sumber utama: Supabase Auth).
-- `study_sessions_v1` — sesi belajar (belum pindah ke server).
-- `study_classes_v1` — **hanya dipakai mode demo tanpa Supabase**; sumber utama kini tabel `classes`.
+- `standalone_session_v1` — **satu-satunya kunci web.** Cache profil untuk hydrate
+  UI sebelum sesi Supabase selesai dipulihkan; sumber utama tetap Supabase Auth.
+- `study_sessions_v1`, `study_classes_v1` — **dihapus.** Sesi belajar dan kelas
+  dibaca/ditulis ke `study_sessions` dan `classes`.
 
 ### Struktur source
 
@@ -361,11 +391,18 @@ src/
 │   ├── study-dashboard.tsx      # seluruh UI dashboard
 │   └── ui/parallax-scrolling.tsx
 ├── data/
-│   ├── study-seed.ts            # courses, partners, sessions, classes, discord
-│   └── standalone-seed.ts       # FIVE_FOUNDATIONS (landing)
+│   └── landing-content.ts       # FIVE_FOUNDATIONS (copy landing, bukan seed)
 ├── lib/
-│   ├── ai-agent.ts              # saran AI rule-based (matchmaking, draf kelas, dashboard)
-│   ├── auth-session.ts          # session + gender + gaya belajar
+│   ├── types.ts                 # tipe domain (Course, Partner, Session, Class)
+│   ├── config.ts                # identitas Discord (server + undangan)
+│   ├── ai-agent.ts              # saran AI rule-based + topicVocabulary()
+│   ├── auth-service.ts          # login/registrasi Supabase
+│   ├── auth-session.ts          # cache sesi + gender + gaya belajar
+│   ├── class-service.ts         # kelas, anggota, review
+│   ├── chat-service.ts          # sesi belajar + pesan
+│   ├── course-service.ts        # katalog kursus (tabel courses)
+│   ├── partner-service.ts       # study partner (view study_partners)
+│   ├── voice-service.ts         # voice gate backend Discord
 │   ├── date.ts                  # helper tanggal lokal (hindari bug UTC)
 │   └── utils.ts
 └── pages/login.tsx
@@ -382,7 +419,7 @@ mobile/                          # companion app (Expo)
     │   ├── open-class.tsx       # buka kelas
     │   └── schedule-session.tsx # jadwal sesi
     ├── components/              # ui.tsx, screen.tsx, class-card.tsx
-    ├── data/study-seed.ts       # seed yang sama dengan web
+    ├── data/study-seed.ts       # sisa seed mobile (menyusul dihapus)
     └── lib/                     # models, helpers, storage, theme, store
 
 public/
@@ -404,7 +441,7 @@ public/
 
 **Identitas pengguna memakai `userId`, bukan nama.** `participants`, `weeklyMembers`, `reviews[].userId`, dan `hostId` menyimpan userId (slug dari handle, mis. `maya-putri`, `muhe`). Nama hanya untuk tampilan, diselesaikan lewat `displayNameFor(userId)`; `userName` tetap disimpan di review sebagai label agar tidak berubah saat profil di-rename. Ini menyiapkan migrasi ke database: foreign key cukup memakai userId.
 
-Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
+Tidak ada data seed di web: seluruh daftar berasal dari Supabase. `WEEK_MS = 7 hari` untuk siklus mingguan kelas.
 
 ---
 
@@ -416,7 +453,7 @@ Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 - **Aksesibilitas:** target WCAG 2.2 AA. Modal punya `aria-label`, fokus awal, dan Escape; toast `role="status"`; input/select punya label; notifikasi punya `aria-expanded`/`aria-controls`; carousel pause saat hover/fokus dan menghormati `prefers-reduced-motion`.
 - **Performance:** route di-*lazy-load*; chunk vendor dipisah; gambar diberi dimensi + `loading`/`decoding`; total CSS 54,37 kB (gzip 9,75 kB).
 - **SEO:** `lang="id"`, title/description, Open Graph, Twitter Card, JSON-LD, favicon/apple-touch-icon, preload logo LCP.
-- **Reliability:** data lokal; reset dengan menghapus localStorage. Tanggal memakai helper lokal agar tidak bergeser di zona waktu UTC+.
+- **Reliability:** data di server (Supabase); UI tidak pernah menampilkan data contoh. Tanggal memakai helper lokal agar tidak bergeser di zona waktu UTC+.
 - **Maintainability:** `noUnusedLocals` aktif; tidak ada file/export legacy; ikuti pola yang ada.
 - **Bahasa:** landing & label navigasi English; aksi/modal memakai Indonesian. Selaraskan saat bagian disentuh.
 
@@ -429,7 +466,7 @@ Data seed berada di `src/data/study-seed.ts`. `WEEK_MS = 7 hari`.
 - Landing, auth lokal, dashboard, partner matching, courses, schedule, messages, settings.
 - Kelas komunitas + weekly membership + review.
 - AI co-pilot rule-based (matchmaking, draf kelas, saran dashboard).
-- Persistensi localStorage.
+- Persistensi Supabase (tanpa data seed).
 
 ### Phase 2 — Backend & Akun Nyata
 
@@ -519,5 +556,5 @@ Smoke test `npm run preview`: `/`, `/login`, `/app`, dan `/avatars/avatar-muhe.s
 ### Catatan lanjutan
 
 - `@studio-freight/lenis` sudah deprecated (pengganti: `lenis`). Dipertahankan agar migrasi tidak menambah risiko; jadwalkan upgrade terpisah.
-- Belum ada backend/API; semua data tetap seed + localStorage.
+- Web tidak lagi memakai seed/localStorage; mobile masih membawa `mobile/src/data/study-seed.ts` dan perlu disamakan.
 - Panduan setup, struktur, dan deployment ada di `README.md`.

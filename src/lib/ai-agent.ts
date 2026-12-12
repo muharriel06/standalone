@@ -1,4 +1,4 @@
-import { COURSE_TOPICS, PARTNERS, type CommunityClass } from '@/data/study-seed';
+import type { CommunityClass, StudyCourse, StudyPartner } from '@/lib/types';
 import type { StandaloneLearningStyle } from '@/lib/auth-session';
 import { toLocalISODate } from '@/lib/date';
 
@@ -8,9 +8,24 @@ type SearchIntent = {
   timeOfDay?: 'morning' | 'afternoon' | 'evening' | 'night';
 };
 
-const TOPIC_VOCAB = Array.from(
-  new Set([...COURSE_TOPICS, ...PARTNERS.flatMap((partner) => partner.topics)])
-).sort((a, b) => b.length - a.length);
+export type TopicSources = {
+  classes?: CommunityClass[];
+  partners?: StudyPartner[];
+  courses?: StudyCourse[];
+};
+
+// Kosakata topik dibangun dari data nyata (kursus, kelas, minat partner),
+// bukan dari daftar statis. Panjang diurutkan agar frasa panjang menang.
+export function topicVocabulary(sources: TopicSources = {}): string[] {
+  const raw = [
+    ...(sources.courses ?? []).map((course) => course.topic),
+    ...(sources.classes ?? []).map((cls) => cls.topic),
+    ...(sources.partners ?? []).flatMap((partner) => partner.topics),
+  ];
+  return Array.from(new Set(raw.map((topic) => topic.trim()).filter(Boolean))).sort(
+    (a, b) => b.length - a.length
+  );
+}
 
 function hourOf(time: string): number {
   const hour = Number.parseInt(time.split(':')[0] ?? '', 10);
@@ -32,9 +47,9 @@ const SLOT_LABEL: Record<NonNullable<SearchIntent['timeOfDay']>, string> = {
   night: 'malam',
 };
 
-function keywordsFor(query: string): SearchIntent {
+function keywordsFor(query: string, vocab: string[]): SearchIntent {
   const q = query.toLowerCase();
-  const topic = TOPIC_VOCAB.find((item) => q.includes(item.toLowerCase()));
+  const topic = vocab.find((item) => q.includes(item.toLowerCase()));
   const mode = /\b(online|discord|remote|daring)\b/.test(q)
     ? 'Online'
     : /\b(offline|tatap|onsite|luring)\b/.test(q)
@@ -104,11 +119,12 @@ export type RankedClass = {
 export function rankClasses(
   classes: CommunityClass[],
   query: string,
-  styles: StandaloneLearningStyle[] = []
+  styles: StandaloneLearningStyle[] = [],
+  vocab: string[] = []
 ): RankedClass[] {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const intent = keywordsFor(trimmed);
+  const intent = keywordsFor(trimmed, vocab);
   const q = trimmed.toLowerCase();
 
   return classes
@@ -213,18 +229,21 @@ export function nextReminder(
   };
 }
 
-export function suggestTopics(openClasses: CommunityClass[], limit = 4): string[] {
+export function suggestTopics(
+  openClasses: CommunityClass[],
+  limit = 4,
+  vocab: string[] = []
+): string[] {
   const coverage = new Map<string, number>();
   openClasses.forEach((cls) => {
     const key = cls.topic;
     coverage.set(key, (coverage.get(key) ?? 0) + 1);
   });
 
-  return TOPIC_VOCAB.filter((topic) => !coverage.has(topic))
+  return vocab
+    .filter((topic) => !coverage.has(topic))
     .slice(0, limit)
-    .concat(
-      TOPIC_VOCAB.filter((topic) => coverage.has(topic)).slice(0, Math.max(0, limit - 1))
-    )
+    .concat(vocab.filter((topic) => coverage.has(topic)).slice(0, Math.max(0, limit - 1)))
     .slice(0, limit);
 }
 
@@ -241,7 +260,8 @@ type ClassDraft = {
 
 export function suggestClassDraft(
   openClasses: CommunityClass[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  vocab: string[] = []
 ): ClassDraft {
   const coverage = new Map<string, number>();
   openClasses.forEach((cls) => {
@@ -249,8 +269,8 @@ export function suggestClassDraft(
   });
 
   const topic =
-    COURSE_TOPICS.filter((item) => !coverage.has(item))[0] ??
-    COURSE_TOPICS.slice().sort((a, b) => (coverage.get(a) ?? 0) - (coverage.get(b) ?? 0))[0] ??
+    vocab.filter((item) => !coverage.has(item))[0] ??
+    vocab.slice().sort((a, b) => (coverage.get(a) ?? 0) - (coverage.get(b) ?? 0))[0] ??
     'Study circle';
 
   const date = new Date(now);

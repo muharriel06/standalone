@@ -1,11 +1,11 @@
 // Data study partner dari Supabase.
 //
 // Partner adalah pengguna lain, bukan entitas terpisah: sumbernya view
-// `study_partners` (turunan tabel profiles). Tanpa Supabase, aplikasi memakai
-// seed lokal seperti sebelumnya.
+// `study_partners` (turunan tabel profiles). Tanpa Supabase, daftar partner
+// kosong — tidak ada data contoh yang ditampilkan.
 
 import { getSupabase } from '@/lib/supabase';
-import type { StudyPartner } from '@/data/study-seed';
+import type { StudyPartner } from '@/lib/types';
 
 type PartnerRow = {
   id: string;

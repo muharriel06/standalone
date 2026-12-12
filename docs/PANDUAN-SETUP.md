@@ -22,11 +22,14 @@ Dokumen ini menjelaskan cara menyiapkan keduanya.
 
 1. Buat project di https://supabase.com (region Singapore).
 2. Buka **SQL Editor** → New query.
-3. Tempel seluruh isi **`supabase/setup-lengkap.sql`** → **Run**.
-4. Di akhir akan muncul tabel verifikasi: jumlah tabel dan `study_partners` = 8. Katalog kursus statis di frontend, jadi tidak ada tabel/seed `courses`.
+3. Tempel seluruh isi **`supabase/setup-produksi.sql`** → **Run**.
+4. Database akan kosong dari data contoh: tabel `profiles`, `classes`, `courses`,
+   dan lainnya dibuat tanpa baris. Katalog kursus diisi manual lewat Table Editor
+   bila diperlukan. Butuh data demo untuk uji lokal? Pakai project terpisah dan
+   jalankan `supabase/demo/setup-lengkap.sql`.
 
 File itu sudah menggabungkan seluruh migrasi sebelumnya, jadi **tidak perlu**
-menjalankan `schema.sql`, `fix-*.sql`, atau `partners*.sql` satu per satu.
+menjalankan `schema.sql` atau `fix-*.sql` satu per satu.
 
 5. Buka **Settings → API**, salin **Project URL** dan **anon key**.
 

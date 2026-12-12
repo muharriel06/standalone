@@ -34,16 +34,6 @@ export interface StandaloneSessionUser {
 
 const SESSION_KEY = 'standalone_session_v1';
 
-export const DEFAULT_USER: StandaloneSessionUser = {
-  userId: 'muhe',
-  name: 'Muhe',
-  handle: '@muhe',
-  email: 'muhe@standalone.com',
-  bio: 'Belajar bahasa & desain bareng study partner, konsisten tiap minggu.',
-  gender: 'male',
-  learningStyles: ['structured', 'evening'],
-};
-
 export function slugifyUser(seed: string): string {
   const slug = seed
     .toLowerCase()
@@ -51,7 +41,7 @@ export function slugifyUser(seed: string): string {
     .replace(/^@+/, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return slug || DEFAULT_USER.userId;
+  return slug || 'user';
 }
 
 export function getSessionUser(): StandaloneSessionUser | null {
@@ -60,13 +50,17 @@ export function getSessionUser(): StandaloneSessionUser | null {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StandaloneSessionUser>;
+    const handle = parsed.handle ?? '';
+    const name = parsed.name ?? '';
+    const userId = parsed.userId ?? slugifyUser(handle || name);
+    if (!userId) return null;
     const rawStyles = parsed.learningStyles;
     return {
-      userId: parsed.userId ?? slugifyUser(parsed.handle ?? parsed.name ?? DEFAULT_USER.userId),
-      name: parsed.name ?? DEFAULT_USER.name,
-      handle: parsed.handle ?? DEFAULT_USER.handle,
-      email: parsed.email ?? DEFAULT_USER.email,
-      bio: parsed.bio ?? DEFAULT_USER.bio,
+      userId,
+      name,
+      handle: handle || `@${userId}`,
+      email: parsed.email ?? '',
+      bio: parsed.bio ?? '',
       gender: parsed.gender === 'male' || parsed.gender === 'female' ? parsed.gender : 'male',
       discordId: typeof parsed.discordId === 'string' ? parsed.discordId : undefined,
       topics: Array.isArray(parsed.topics)

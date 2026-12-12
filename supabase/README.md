@@ -1,40 +1,46 @@
 # Supabase — Standalone
 
-Folder ini berisi skema database yang dipakai untuk menggantikan data localStorage.
-Frontend (web + mobile) sudah memakai kontrak di sini; backend cukup menghapus data
-seed dan mengisi data asli.
+Folder ini berisi skema database produksi. Semua data aplikasi berasal dari sini —
+frontend tidak lagi memakai data seed maupun localStorage.
 
 ## Isi
 
 | File | Fungsi |
 | --- | --- |
-| `setup-lengkap.sql` | **Setup satu kali jalan**: tabel + RLS + GRANT + trigger + kolom/view partner + data demo |
-| `schema.sql` | Tabel, indeks, RLS, trigger profil, kolom/view partner (tanpa data demo) |
-| `partners.sql` | Kolom partner di `profiles` + view `study_partners` (patch project lama) |
-| `seed.sql` | Tidak ada seed database; katalog kursus statis di frontend |
-| `partners-seed-fixed.sql` | Profil partner demo (butuh user demo dari `setup-lengkap.sql`) |
+| `setup-produksi.sql` | **Setup produksi satu kali jalan**: tabel + RLS + GRANT + trigger + view partner, tanpa data demo |
+| `schema.sql` | Sama dengan di atas, tanpa GRANT tambahan (rujukan skema) |
 | `fix-*.sql` | Patch untuk project yang sudah menjalankan versi schema lama |
 | `rls-check.sql` | Verifikasi policy (rollback otomatis) |
+| `demo/` | **Hanya untuk uji lokal.** Berisi data demo: `setup-lengkap.sql`, `seed.sql`, `partners*.sql`. Jangan dijalankan di project produksi. |
 
 ## Cara menjalankan
 
-### Opsi A — project baru dengan data demo (paling cepat)
+### Opsi A — produksi (dipakai untuk deploy)
 
 1. Buat project di https://supabase.com (Free plan cukup).
-2. Buka **SQL Editor**, tempel isi `setup-lengkap.sql`, klik Run.
+2. Buka **SQL Editor**, tempel isi `setup-produksi.sql`, klik Run.
 3. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (web) /
    `EXPO_PUBLIC_SUPABASE_URL` dan `EXPO_PUBLIC_SUPABASE_ANON_KEY` (mobile).
+4. Database kosong itu normal: UI menampilkan empty state sampai ada user yang
+   mendaftar dan membuka kelas.
 
-### Opsi B — production tanpa data demo
+### Opsi B — uji lokal dengan data demo
 
-1. Jalankan `schema.sql`.
-2. **Jangan** jalankan bagian "DATA DEMO" di `setup-lengkap.sql` atau
-   `partners-seed-fixed.sql`.
-3. Katalog kursus tidak perlu di-seed: datanya statis di frontend
-   (`src/data/study-seed.ts`). Bila project lama sudah punya tabel `courses`,
-   tabel itu boleh dihapus manual.
+1. Jalankan `demo/setup-lengkap.sql` (tabel + data demo).
+2. **Hanya untuk project terpisah**, jangan dicampur dengan project produksi.
 
-### Opsi C — lewat CLI
+### Opsi C — mengisi katalog kursus
+
+Tabel `courses` sengaja kosong setelah setup. Isi lewat Table Editor atau SQL:
+
+```sql
+insert into public.courses (id, title, author, topic, icon, duration, rating, students)
+values ('learn-figma', 'Learn Figma', 'Christopher Morgan', 'Figma', 'figma', '6h 30min', 4.9, 0);
+```
+
+`icon` menerima salah satu: `figma`, `camera`, `instagram`, `pencil`, `photoshop`, `spanish`.
+
+### Opsi D — lewat CLI
 
 ```bash
 npx supabase login
@@ -54,6 +60,7 @@ Identitas memakai `auth.uid()` (uuid), bukan nama. Kolom `display_name` hanya la
 | `study_sessions` | `id` uuid | Hanya pemilik dan pasangan; UI memakai ini |
 | `class_reviews` | (`class_id`, `user_id`) | Satu review per user per kelas; dibaca anon |
 | `messages` | `id` uuid | Hanya pengirim dan penerima; UI chat memakai ini |
+| `courses` | `id` text | Katalog kursus; dibaca anon, diisi manual/admin |
 | `study_partners` | view | Turunan `profiles` dengan `topics` terisi; dibaca user login |
 
 **Pemetaan ke UI:** `src/lib/class-service.ts` dan
@@ -81,7 +88,7 @@ RLS aktif di semua tabel. Ringkasnya:
 ## Peringatan
 
 - **Jangan pakai service role key di frontend.** Key itu melewati RLS.
-- `schema.sql`, `partners.sql`, dan `setup-lengkap.sql` aman dijalankan berulang.
+- `schema.sql` dan `setup-produksi.sql` aman dijalankan berulang.
 - Project Free di-pause setelah 7 hari tanpa aktivitas. Buka dashboard untuk
   membangunkan; data tetap ada.
 - Batas Free: database 500 MB, 50.000 user auth, storage 1 GB, egress 5 GB/bulan.

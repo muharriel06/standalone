@@ -37,7 +37,6 @@ import {
   clearSessionUser,
   getSessionUser,
   setSessionUser,
-  DEFAULT_USER,
   type StandaloneGender,
   type StandaloneLearningStyle,
   type StandaloneSessionUser,
@@ -69,24 +68,16 @@ import {
   restartWeek,
   submitReview,
 } from '@/lib/class-service';
-import {
-  COURSES,
-  COURSE_TOPICS,
-  CURRENT_COURSES,
-  INITIAL_CLASSES,
-  INITIAL_SESSIONS,
-  MONTHLY_HOURS,
-  PARTNERS,
-  PARTNER_ROOM,
-  STANDALONE_DISCORD,
-  WEEKLY_HOURS,
-  type CommunityClass,
-  type CourseIconId,
-  type StudyCourse,
-  type StudyPartner,
-  type StudySession,
-  type WeeklyHour,
-} from '@/data/study-seed';
+import type {
+  CommunityClass,
+  CourseIconId,
+  StudyCourse,
+  StudyPartner,
+  StudySession,
+  WeeklyHour,
+} from '@/lib/types';
+import { DISCORD_SERVER } from '@/lib/config';
+import { fetchCourses } from '@/lib/course-service';
 import { AvatarIllustration } from '@/components/avatar-illustration';
 import { toLocalISODate } from '@/lib/date';
 import { cn } from '@/lib/utils';
@@ -97,11 +88,9 @@ import {
   suggestClassDraft,
   suggestDashboardAction,
   suggestTopics,
+  topicVocabulary,
   type RankedClass,
 } from '@/lib/ai-agent';
-
-const SESSIONS_KEY = 'study_sessions_v1';
-const CLASSES_KEY = 'study_classes_v1';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -321,6 +310,38 @@ function smoothPath(points: { x: number; y: number }[]) {
     d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
   }
   return d;
+}
+
+// Jam belajar dihitung dari sesi yang benar-benar ada, bukan angka contoh.
+function buildStudyHours(sessions: StudySession[], range: 'week' | 'month'): WeeklyHour[] {
+  const dayLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const hoursByDate = new Map<string, number>();
+  sessions.forEach((session) => {
+    const key = session.date.slice(0, 10);
+    hoursByDate.set(key, (hoursByDate.get(key) ?? 0) + 1);
+  });
+
+  if (range === 'week') {
+    const today = new Date();
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(today);
+      date.setDate(today.getDate() - (6 - index));
+      const key = toLocalISODate(date);
+      const value = hoursByDate.get(key) ?? 0;
+      return { day: dayLabels[date.getDay()], label: `${value}h`, value };
+    });
+  }
+
+  const today = new Date();
+  return Array.from({ length: 4 }, (_, index) => {
+    let value = 0;
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - (27 - index * 7 - offset));
+      value += hoursByDate.get(toLocalISODate(date)) ?? 0;
+    }
+    return { day: `M${index + 1}`, label: `${value}h`, value };
+  });
 }
 
 function LineChart({ data }: { data: WeeklyHour[] }) {
@@ -627,6 +648,8 @@ function WeatherWidget() {
 function DashboardView({
   user,
   classes,
+  courseCatalog,
+  sessions,
   onContinueClass,
   onSearchPartners,
   onOpenClass,
@@ -634,6 +657,8 @@ function DashboardView({
 }: {
   user: StandaloneSessionUser;
   classes: CommunityClass[];
+  courseCatalog: StudyCourse[];
+  sessions: StudySession[];
   onContinueClass: (cls: CommunityClass) => void;
   onSearchPartners: (query: string) => void;
   onOpenClass: () => void;
@@ -660,18 +685,21 @@ function DashboardView({
   );
   const safeIndex = weekItems.length ? Math.min(courseIndex, weekItems.length - 1) : 0;
   const currentClass = weekItems[safeIndex];
-  const currentMeta = currentClass ? courseForTopic(currentClass.topic) : undefined;
-  const firstName = user.name.split(/\s+/)[0] || 'Josh';
+  const currentMeta = currentClass ? courseForTopic(currentClass.topic, courseCatalog) : undefined;
+  const firstName = user.name.split(/\s+/)[0] || 'Kamu';
 
   const courses = useMemo(() => {
-    const list = [...COURSES];
+    const list = [...courseCatalog];
     if (tab === 'top') list.sort((a, b) => b.rating - a.rating);
     if (tab === 'popular') list.sort((a, b) => b.students - a.students);
     if (tab === 'newest') list.reverse();
     return list;
-  }, [tab]);
+  }, [tab, courseCatalog]);
 
-  const chartData = period === 'Weekly' ? WEEKLY_HOURS : MONTHLY_HOURS;
+  const chartData = useMemo(
+    () => buildStudyHours(sessions, period === 'Weekly' ? 'week' : 'month'),
+    [sessions, period]
+  );
   const todayLabel = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'short',
@@ -1139,7 +1167,7 @@ function DashboardView({
             <LineChart data={chartData} />
           ) : (
             <div className="mt-4 space-y-3">
-              {COURSES.map((course) => {
+              {courses.map((course) => {
                 const progress = course.progress ?? 0;
                 return (
                   <div key={course.id}>
@@ -1252,11 +1280,8 @@ function isWeeklyMember(cls: CommunityClass, userName: string): boolean {
   return (cls.weeklyMembers ?? cls.participants).includes(userName);
 }
 
-function courseForTopic(topic: string): StudyCourse | undefined {
-  return (
-    CURRENT_COURSES.find((item) => item.topic === topic) ??
-    COURSES.find((item) => item.topic === topic)
-  );
+function courseForTopic(topic: string, catalog: StudyCourse[]): StudyCourse | undefined {
+  return catalog.find((item) => item.topic === topic);
 }
 
 function ClassCard({
@@ -1761,11 +1786,15 @@ function ReviewClassModal({
 function OpenClassModal({
   user,
   classes,
+  channels,
+  vocab,
   onClose,
   onCreate,
 }: {
   user: StandaloneSessionUser;
   classes: CommunityClass[];
+  channels: string[];
+  vocab: string[];
   onClose: () => void;
   onCreate: (cls: CommunityClass) => void;
 }) {
@@ -1777,7 +1806,7 @@ function OpenClassModal({
   });
   const [time, setTime] = useState('19:00');
   const [mode, setMode] = useState<'Online' | 'Offline'>('Online');
-  const [channel, setChannel] = useState<string>(STANDALONE_DISCORD.channels[0]);
+  const [channel, setChannel] = useState<string>(channels[0] ?? '');
   const [location, setLocation] = useState('');
   const [seats, setSeats] = useState(8);
   const [note, setNote] = useState('');
@@ -1785,13 +1814,13 @@ function OpenClassModal({
   const [aiReason, setAiReason] = useState('');
 
   const applyAiDraft = () => {
-    const draft = suggestClassDraft(classes);
+    const draft = suggestClassDraft(classes, new Date(), vocab);
     setTopic(draft.topic);
     setNote(draft.note);
     setDate(draft.date);
     setTime(draft.time);
     setMode(draft.mode);
-    setChannel(draft.channel);
+    setChannel(channels.includes(draft.channel) ? draft.channel : channels[0] ?? '');
     setSeats(draft.seats);
     setAiReason(draft.reason);
     setError('');
@@ -1812,6 +1841,10 @@ function OpenClassModal({
     }
     if (hours < CLASS_JOIN_CUTOFF_HOURS) {
       setError('Kelas harus dibuka minimal 24 jam sebelum mulai.');
+      return;
+    }
+    if (mode === 'Online' && !channel) {
+      setError('Belum ada channel Discord dari backend. Pilih mode tatap muka atau aktifkan backend voice.');
       return;
     }
     onCreate({
@@ -1923,7 +1956,7 @@ function OpenClassModal({
                 onChange={(event) => setChannel(event.target.value)}
                 className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-[#111]/40"
               >
-                {STANDALONE_DISCORD.channels.map((option) => (
+                {channels.map((option) => (
                   <option key={option} value={option}>
                     #{option}
                   </option>
@@ -2027,6 +2060,7 @@ function PartnersView({
   userName,
   classes,
   learningStyles,
+  vocab,
   onJoinClass,
   onDeclineClass,
   onOpenClass,
@@ -2038,6 +2072,7 @@ function PartnersView({
   userName: string;
   classes: CommunityClass[];
   learningStyles: StandaloneLearningStyle[];
+  vocab: string[];
   onJoinClass: (cls: CommunityClass) => void;
   onDeclineClass: (cls: CommunityClass) => void;
   onOpenClass: () => void;
@@ -2078,7 +2113,7 @@ function PartnersView({
   );
 
   const aiMatches = useMemo(
-    () => rankClasses(openClasses, query, learningStyles).slice(0, 3),
+    () => rankClasses(openClasses, query, learningStyles, vocab).slice(0, 3),
     [openClasses, query, learningStyles]
   );
   const recommendations = useMemo(
@@ -2086,7 +2121,7 @@ function PartnersView({
     [openClasses, learningStyles]
   );
   const reminder = useMemo(() => nextReminder(classes, userName), [classes, userName]);
-  const topicGaps = useMemo(() => suggestTopics(openClasses), [openClasses]);
+  const topicGaps = useMemo(() => suggestTopics(openClasses, 4, vocab), [openClasses, vocab]);
 
   return (
     <div className="mx-auto max-w-[1080px]">
@@ -2559,22 +2594,6 @@ function ScheduleView({
 /*                                  Messages                                  */
 /* -------------------------------------------------------------------------- */
 
-const MOCK_THREADS: Record<string, { from: 'me' | 'them'; text: string }[]> = {
-  'maya-putri': [
-    { from: 'them', text: 'Hai! Mau belajar Figma bareng minggu ini?' },
-    { from: 'me', text: 'Boleh! Kamis malam gimana?' },
-    { from: 'them', text: 'Oke, aku booking tempat di Kemang ya.' },
-  ],
-  'rizky-aditya': [
-    { from: 'them', text: 'Foto analog terakhir kamu keren. Bisa sharing setting?' },
-    { from: 'me', text: 'Siap, aku bawa catatan waktu meetup.' },
-  ],
-  'nadia-salsabila': [
-    { from: 'them', text: 'Spanish session besok tetap jam 7?' },
-    { from: 'me', text: 'Tetap. Sampai jumpa di Meet!' },
-  ],
-};
-
 type MessageContact = {
   id: string;
   name: string;
@@ -2584,8 +2603,7 @@ type MessageContact = {
 };
 
 function buildMessageContact(userId: string, partners: StudyPartner[]): MessageContact {
-  const partner =
-    partners.find((item) => item.id === userId) ?? PARTNERS.find((item) => item.id === userId);
+  const partner = partners.find((item) => item.id === userId);
   if (partner) {
     return {
       id: partner.id,
@@ -2595,21 +2613,19 @@ function buildMessageContact(userId: string, partners: StudyPartner[]): MessageC
       availability: partner.availability,
     };
   }
-  if (userId === 'muhe') {
-    return { id: 'muhe', name: DEFAULT_USER.name, handle: DEFAULT_USER.handle };
-  }
   return { id: `contact-${userId}`, name: displayNameFor(userId), handle: `@${userId}` };
 }
 
-export function displayNameFor(userId: string): string {
-  if (userId === 'muhe') return DEFAULT_USER.name;
-  const partner = PARTNERS.find((item) => item.id === userId);
-  if (partner) return partner.name;
-  return userId
-    .split('-')
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
+export function displayNameFor(userId: string, names?: Map<string, string>): string {
+  const known = names?.get(userId);
+  if (known) return known;
+  return (
+    userId
+      .split('-')
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ') || 'Pengguna'
+  );
 }
 
 function MessagesView({
@@ -2634,7 +2650,7 @@ function MessagesView({
 
   const [activeId, setActiveId] = useState(contacts[0]?.id ?? '');
   const [threads, setThreads] = useState<Record<string, { from: 'me' | 'them'; text: string }[]>>(
-    MOCK_THREADS
+    {}
   );
   const [draft, setDraft] = useState('');
   const [serverChat, setServerChat] = useState(true);
@@ -3142,11 +3158,15 @@ function ModalShell({
 function ScheduleModal({
   target,
   partners,
+  channels,
+  vocab,
   onClose,
   onSave,
 }: {
   target: { topic: string; partner?: StudyPartner };
   partners: StudyPartner[];
+  channels: string[];
+  vocab: string[];
   onClose: () => void;
   onSave: (session: StudySession) => void;
 }) {
@@ -3155,16 +3175,15 @@ function ScheduleModal({
   const [topic, setTopic] = useState(target.topic || (options[0]?.topics[0] ?? ''));
   const [date, setDate] = useState(() => toLocalISODate());
   const [time, setTime] = useState('19:00');
-  const room = target.partner ? PARTNER_ROOM[target.partner.id] : undefined;
-  const [mode, setMode] = useState<'Online' | 'Offline'>(room?.mode ?? 'Online');
-  const [channel, setChannel] = useState(room?.channel ?? STANDALONE_DISCORD.channels[0]);
+  const [mode, setMode] = useState<'Online' | 'Offline'>('Online');
+  const [channel, setChannel] = useState(channels[0] ?? '');
   const [location, setLocation] = useState(target.partner?.location ?? '');
 
   const selectedPartner = options.find((partner) => partner.id === partnerId) ?? options[0];
   const topicOptions = useMemo(
     () =>
       selectedPartner
-        ? Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics]))
+        ? Array.from(new Set([topic, ...vocab, ...(selectedPartner?.topics ?? [])].filter(Boolean)))
         : topic
           ? [topic]
           : [],
@@ -3220,8 +3239,7 @@ function ScheduleModal({
                 const id = event.target.value;
                 setPartnerId(id);
                 const nextPartner = options.find((partner) => partner.id === id);
-                const nextRoom = PARTNER_ROOM[id];
-                setChannel(nextRoom?.channel ?? STANDALONE_DISCORD.channels[0]);
+                setChannel(channels[0] ?? '');
                 if (nextPartner) setLocation(nextPartner.location);
               }}
               className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-[#111]/40"
@@ -3291,7 +3309,7 @@ function ScheduleModal({
                 onChange={(event) => setChannel(event.target.value)}
                 className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-[#111]/40"
               >
-                {STANDALONE_DISCORD.channels.map((option) => (
+                {channels.map((option) => (
                   <option key={option} value={option}>
                     #{option}
                   </option>
@@ -3309,7 +3327,7 @@ function ScheduleModal({
 
         {mode === 'Online' ? (
           <p className="rounded-xl bg-[#f4f4f5] px-3 py-2 text-[10px] leading-snug text-zinc-500">
-            Online sessions run in the official {STANDALONE_DISCORD.name} Discord. Join the
+            Online sessions run in the official {DISCORD_SERVER.name} Discord. Join the
             channel from your schedule when it&apos;s time.
           </p>
         ) : null}
@@ -3336,10 +3354,11 @@ export function StudyDashboard() {
   const [authChecked, setAuthChecked] = useState(false);
   const [view, setView] = useState<ViewId>('dashboard');
   const [partnerQuery, setPartnerQuery] = useState('');
-  const [sessions, setSessions] = useState<StudySession[]>(INITIAL_SESSIONS);
-  const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
-  const [classesFromServer, setClassesFromServer] = useState(false);
-  const [partners, setPartners] = useState<StudyPartner[]>(PARTNERS);
+  const [sessions, setSessions] = useState<StudySession[]>([]);
+  const [classes, setClasses] = useState<CommunityClass[]>([]);
+  const [courses, setCourses] = useState<StudyCourse[]>([]);
+  const [partners, setPartners] = useState<StudyPartner[]>([]);
+  const classesFromServer = isSupabaseConfigured();
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [discordMessage, setDiscordMessage] = useState<string | null>(null);
   const [voiceInfo, setVoiceInfo] = useState<VoiceStatus | null>(null);
@@ -3351,6 +3370,11 @@ export function StudyDashboard() {
   );
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  const channelOptions = voiceInfo?.channels ?? [];
+  const vocab = useMemo(
+    () => topicVocabulary({ classes, partners, courses }),
+    [classes, partners, courses]
+  );
 
   useEffect(() => {
     let active = true;
@@ -3371,54 +3395,22 @@ export function StudyDashboard() {
       }
 
       setUser(session);
-      try {
-        const raw = localStorage.getItem(SESSIONS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as StudySession[];
-          if (Array.isArray(parsed)) setSessions(parsed);
-        }
-        if (!isSupabaseConfigured()) {
-          const rawClasses = localStorage.getItem(CLASSES_KEY);
-          if (rawClasses) {
-            const parsed = JSON.parse(rawClasses) as CommunityClass[];
-            if (Array.isArray(parsed)) {
-              const seedById = new Map(INITIAL_CLASSES.map((item) => [item.id, item] as const));
-              const merged: CommunityClass[] = parsed.map((item) => {
-                const seed = seedById.get(item.id);
-                const weeklyMembers =
-                  item.weeklyMembers ?? seed?.weeklyMembers ?? item.participants;
-                return {
-                  ...item,
-                  cycleStartedAt: item.cycleStartedAt ?? seed?.cycleStartedAt,
-                  weeklyMembers,
-                  participants: Array.from(new Set([...item.participants, ...weeklyMembers])),
-                };
-              });
-              INITIAL_CLASSES.forEach((item) => {
-                if (!merged.some((existing) => existing.id === item.id)) merged.push(item);
-              });
-              setClasses(merged);
-            }
-          }
-        }
-      } catch {
-        // Ignore storage errors
-      }
       if (!active) return;
       setAuthChecked(true);
 
-      if (isSupabaseConfigured()) {
-        void loadClassesFromServer();
-        if (isVoiceApiConfigured()) {
-          void fetchVoiceStatus().then((info) => {
-            if (active) setVoiceInfo(info);
-          });
-        }
-        void fetchSessions().then((result) => {
-          if (active && result.ok) setSessions(result.sessions);
-        });
-        void fetchPartners().then((result) => {
-          if (active && result.ok) setPartners(result.partners);
+      void loadClassesFromServer();
+      void fetchSessions().then((result) => {
+        if (active && result.ok) setSessions(result.sessions);
+      });
+      void fetchPartners().then((result) => {
+        if (active && result.ok) setPartners(result.partners);
+      });
+      void fetchCourses().then((result) => {
+        if (active && result.ok) setCourses(result.courses);
+      });
+      if (isVoiceApiConfigured()) {
+        void fetchVoiceStatus().then((info) => {
+          if (active) setVoiceInfo(info);
         });
       }
     };
@@ -3433,7 +3425,6 @@ export function StudyDashboard() {
     const result = await fetchClasses();
     if (result.ok) {
       setClasses(result.classes);
-      setClassesFromServer(true);
     } else {
       showToast(`Gagal memuat kelas: ${result.message ?? 'tidak diketahui'}`);
     }
@@ -3447,20 +3438,10 @@ export function StudyDashboard() {
 
   const persistSessions = (next: StudySession[]) => {
     setSessions(next);
-    try {
-      localStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
   };
 
   const persistClasses = (next: CommunityClass[]) => {
     setClasses(next);
-    try {
-      localStorage.setItem(CLASSES_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
   };
 
   const formatExpiry = (iso?: string) => {
@@ -3473,7 +3454,7 @@ export function StudyDashboard() {
   // Membuka Discord. Bila ID server & channel diketahui, pakai deep link agar
   // user langsung masuk ke voice channel yang benar, bukan halaman undangan.
   const openDiscordApp = (channelLabel: string) => {
-    const fallback = STANDALONE_DISCORD.inviteUrl;
+    const fallback = DISCORD_SERVER.inviteUrl;
 
     if (!voiceInfo?.guildId) {
       window.open(fallback, '_blank', 'noopener,noreferrer');
@@ -3699,9 +3680,7 @@ export function StudyDashboard() {
     void createSession({
       topic: session.topic,
       partnerHandle:
-        (partners.find((partner) => partner.id === session.partnerId) ??
-          PARTNERS.find((partner) => partner.id === session.partnerId))?.handle ??
-        session.partnerId,
+        partners.find((partner) => partner.id === session.partnerId)?.handle ?? session.partnerId,
       date: session.date,
       time: session.time,
       mode: session.mode,
@@ -3783,10 +3762,6 @@ export function StudyDashboard() {
 
   const handleLogout = () => {
     clearSessionUser();
-    try {
-      localStorage.removeItem(SESSIONS_KEY);
-      localStorage.removeItem(CLASSES_KEY);
-    } catch {}
     void signOut();
     navigate('/');
   };
@@ -3828,6 +3803,8 @@ export function StudyDashboard() {
             <DashboardView
               user={user}
               classes={classes}
+              courseCatalog={courses}
+              sessions={sessions}
               onContinueClass={setClassDetailTarget}
               onSearchPartners={openPartners}
               onOpenClass={() => setClassModalOpen(true)}
@@ -3853,6 +3830,7 @@ export function StudyDashboard() {
               userName={user.userId}
               classes={classes}
               learningStyles={user.learningStyles ?? []}
+              vocab={vocab}
               onJoinClass={handleJoinClass}
               onDeclineClass={handleDeclineClass}
               onOpenClass={() => setClassModalOpen(true)}
@@ -3863,7 +3841,7 @@ export function StudyDashboard() {
           {view === 'schedule' ? (
             <ScheduleView
               sessions={sessions}
-              onNewSession={() => setScheduleTarget({ topic: 'Spanish' })}
+              onNewSession={() => setScheduleTarget({ topic: '' })}
               onDelete={handleDeleteSession}
               onJoinDiscord={openDiscord}
             />
@@ -3888,6 +3866,8 @@ export function StudyDashboard() {
         <ScheduleModal
           target={scheduleTarget}
           partners={partners}
+          channels={channelOptions}
+          vocab={vocab}
           onClose={() => setScheduleTarget(null)}
           onSave={handleSaveSession}
         />
@@ -3897,6 +3877,8 @@ export function StudyDashboard() {
         <OpenClassModal
           user={user}
           classes={classes}
+          channels={channelOptions}
+          vocab={vocab}
           onClose={() => setClassModalOpen(false)}
           onCreate={handleCreateClass}
         />

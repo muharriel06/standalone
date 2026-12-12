@@ -4,7 +4,7 @@
 // Konversi dilakukan di sini supaya komponen lama tidak perlu diubah.
 
 import { getSupabase } from '@/lib/supabase';
-import type { StudySession } from '@/data/study-seed';
+import type { StudySession } from '@/lib/types';
 
 async function currentUserId(): Promise<string | null> {
   const supabase = getSupabase();

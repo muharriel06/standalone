@@ -1,0 +1,112 @@
+# Panduan Deploy — Standalone
+
+Target: frontend di **Vercel**, database/auth di **Supabase**, backend voice di **Railway**.
+Tidak ada data seed: database kosong berarti UI menampilkan empty state, bukan data contoh.
+
+---
+
+## 0. Prasyarat
+
+- Repo sudah di GitHub: `muharriel06/standalone`.
+- Akun Vercel, Supabase, dan Railway (semua tier gratis cukup).
+- Node 20+ hanya untuk build lokal; Vercel menyediakan sendiri.
+
+---
+
+## 1. Supabase (database + auth)
+
+1. Buat project baru di <https://supabase.com/dashboard>.
+2. Buka **SQL Editor**, tempel isi `supabase/setup-produksi.sql`, lalu **Run**.
+   File ini berisi tabel + RLS + GRANT + trigger profil + view `study_partners`,
+   **tanpa** akun atau kelas contoh.
+3. Buka **Project Settings → API**, catat:
+   - `Project URL` → `VITE_SUPABASE_URL`
+   - `anon public key` → `VITE_SUPABASE_ANON_KEY`
+4. **Authentication → URL Configuration**:
+   - `Site URL`: `https://<domain-vercel-kamu>`
+   - `Redirect URLs`: tambahkan `https://<domain-vercel-kamu>/**`
+     (dipakai OAuth Discord dan konfirmasi email).
+5. (Opsional) **Authentication → Providers → Discord** bila ingin penautan akun
+   Discord lewat OAuth.
+
+> Butuh data demo untuk uji lokal? Jalankan `supabase/demo/setup-lengkap.sql`
+> di project **terpisah**, jangan di project produksi.
+
+---
+
+## 2. Vercel (frontend)
+
+1. **Add New → Project**, pilih repo `standalone`.
+2. Pengaturan build:
+   - Framework preset: **Vite**
+   - Root directory: `.` (root repo)
+   - Build command: `npm run build`
+   - Output directory: `dist`
+3. **Environment Variables** (Production + Preview):
+
+   | Name | Value |
+   | --- | --- |
+   | `VITE_SUPABASE_URL` | URL project Supabase |
+   | `VITE_SUPABASE_ANON_KEY` | anon key Supabase |
+   | `VITE_VOICE_API_URL` | URL backend Railway (isi setelah langkah 3) |
+
+4. **Deploy**. `vercel.json` sudah mengarahkan semua route ke `index.html`
+   sehingga SPA (`/app`, `/login`) tidak 404.
+
+> Anon key aman dipublikasikan karena RLS aktif. **Jangan** pernah memakai
+> `service_role` key di frontend.
+
+---
+
+## 3. Railway (backend voice Discord)
+
+1. **New Project → Deploy from GitHub repo** → pilih repo yang sama.
+2. Pada service, buka **Settings**:
+   - Root Directory: `server`
+   - Builder: **Dockerfile** (sudah tersedia di `server/Dockerfile`)
+3. **Variables** (salin dari `server/.env.example`):
+
+   | Name | Nilai |
+   | --- | --- |
+   | `DISCORD_TOKEN` | token bot (Developer Portal → Bot) |
+   | `DISCORD_GUILD_ID` | ID server Discord |
+   | `DISCORD_TEMP_ROLE_ID` | ID role sementara untuk peserta voice |
+   | `DISCORD_CHANNELS` | JSON satu baris, lihat `server/discord-channels.example.json` |
+   | `ACCESS_WINDOW_MINUTES` | `120` |
+   | `ALLOWED_ORIGINS` | `https://<domain-vercel-kamu>` |
+   | `PORT` | biarkan kosong — Railway mengisi otomatis |
+
+4. Deploy, lalu cek `https://<domain-railway>/api/health`.
+   Respons `ok: true` dan daftar `channels` menandakan bot tersambung.
+
+---
+
+## 4. Menyatukan keduanya
+
+1. Salin domain Railway ke `VITE_VOICE_API_URL` di Vercel (tanpa `/` di akhir).
+2. **Redeploy** frontend di Vercel agar env baru terbaca.
+3. Pastikan `ALLOWED_ORIGINS` di Railway memuat domain Vercel (CORS).
+4. Bila domain Vercel berubah, perbarui juga `Site URL` Supabase.
+
+---
+
+## 5. Checklist verifikasi
+
+- [ ] `GET /api/health` backend → `ok: true`
+- [ ] Halaman `/` tampil, tidak ada error console
+- [ ] Daftar akun baru → email konfirmasi masuk (atau langsung masuk bila konfirmasi dimatikan)
+- [ ] Login berhasil → dashboard menampilkan empty state (bukan kelas contoh)
+- [ ] Buka kelas → muncul di katalog
+- [ ] Join kelas → peserta bertambah
+- [ ] Tombol voice memberi role Discord (bila backend aktif)
+
+---
+
+## 6. Catatan operasional
+
+- **Tidak ada fallback lokal.** Bila env Supabase kosong, login menolak dengan pesan
+  "Backend belum dikonfigurasi" — bukan diam-diam memakai data browser.
+- Data yang dulu ada di `localStorage` (`study_sessions_v1`, `study_classes_v1`)
+  sudah dihapus dari kode. Sesi auth tetap disimpan Supabase di browser.
+- Reset isi database: `truncate public.class_reviews, public.messages, public.class_members, public.classes, public.study_sessions;`
+  (jangan hapus `profiles` bila masih butuh akun).

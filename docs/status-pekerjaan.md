@@ -80,14 +80,15 @@ klik Join voice → role Discord terpasang + deep link terbuka.
 
 | File | Fungsi |
 | --- | --- |
-| `schema.sql` | 6 tabel + RLS + GRANT + trigger |
-| `seed.sql` | tidak dipakai (katalog kursus statis di frontend) |
+| `setup-produksi.sql` | **Jalur deploy**: tabel + RLS + GRANT + trigger + view partner, tanpa data demo |
+| `schema.sql` | rujukan skema (tabel + RLS + GRANT + trigger) |
+| `demo/seed.sql` | tidak dipakai (katalog kursus ada di tabel `courses`) |
 | `fix-policies.sql` | koreksi policy SELECT |
 | `fix-grants.sql` | GRANT untuk anon/authenticated |
 | `fix-profiles.sql` | backfill profil |
-| `partners.sql` | kolom partner + view `study_partners` |
-| `partners-seed-fixed.sql` | 8 user demo di `auth.users` |
-| `partners-seed-update.sql` | isi topik/lokasi/waktu |
+| `demo/partners.sql` | kolom partner + view `study_partners` |
+| `demo/partners-seed-fixed.sql` | 8 user demo di `auth.users` |
+| `demo/partners-seed-update.sql` | isi topik/lokasi/waktu |
 | `fix-host-members.sql` | host boleh kelola anggota |
 | `fix-messages-delete.sql` | pengirim boleh hapus pesan |
 
