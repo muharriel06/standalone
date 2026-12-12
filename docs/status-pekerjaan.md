@@ -113,3 +113,25 @@ npm run build             # harus sukses
 cd server && npm run check
 cd ../ && node scripts/audit-final.mjs  # 44 PASS, 0 FAIL (jobdesk web)
 ```
+
+---
+
+## 8. Jobdesk frontend-v2 — hapus data seed & siap deploy
+
+**Branch:** `naufal/frontend-v2` (dari `origin/frontend-v2`, tidak menimpa branch Muhe)
+**Commit:** `3af9709`
+
+| Item | Status | Bukti |
+| --- | --- | --- |
+| Hapus data seed web | ✅ | `src/data/study-seed.ts` dihapus; `grep -rn seed src/` hanya menyisakan hash avatar |
+| Hapus mode demo | ✅ | `DEFAULT_USER`, tombol masuk cepat, fallback `localStorage` dihapus |
+| Katalog kursus dari DB | ✅ | `src/lib/course-service.ts` + tabel `courses` (6 baris terbaca dari Supabase) |
+| AI tanpa daftar statis | ✅ | `topicVocabulary()` di `src/lib/ai-agent.ts` |
+| Chart jam dari sesi nyata | ✅ | `buildStudyHours()` di `study-dashboard.tsx` |
+| Channel Discord dari backend | ✅ | `voiceInfo.channels`; identitas server di `src/lib/config.ts` |
+| Build hijau | ✅ | `npm run build` (tsc + vite) lulus |
+| Smoke test UI | ✅ | Login, Dashboard, Partners, Messages, Schedule, Settings, Courses render tanpa crash |
+| SQL produksi tanpa demo | ✅ | `supabase/setup-produksi.sql`; file demo di `supabase/demo/` |
+| File deploy backend | ✅ | `server/Dockerfile`, `server/.dockerignore`, `docs/PANDUAN-DEPLOY.md` |
+| Deploy Vercel + Railway | ⏳ | Belum dijalankan — ikuti `docs/PANDUAN-DEPLOY.md` |
+| Seed mobile | ⏳ | `mobile/src/data/study-seed.ts` masih ada (14 file memakainya) |
