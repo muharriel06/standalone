@@ -134,5 +134,13 @@ cd ../ && node scripts/audit-final.mjs  # 44 PASS, 0 FAIL (jobdesk web)
 | SQL produksi tanpa demo | ✅ | `supabase/setup-produksi.sql`; file demo di `supabase/demo/` |
 | File deploy backend | ✅ | `server/Dockerfile`, `server/.dockerignore`, `docs/PANDUAN-DEPLOY.md` |
 | Backend diuji lokal | ✅ | `/api/health` → `ok:true`, bot Discord tersambung, 3 channel terbaca |
+| Uji build produksi vs backend | ✅ | Modal buka kelas menampilkan tepat 3 channel backend (`General Study`, `Figma Lab`, `Language Exchange`), bukan 6 channel seed |
 | Deploy Vercel + Railway | ⏳ | Menunggu login Railway/Vercel — ikuti `docs/PANDUAN-DEPLOY.md` |
 | Seed mobile | ✅ | `mobile/src/data/study-seed.ts` dihapus; `npx tsc --noEmit` mobile hijau, eslint 0 warning |
+
+### Catatan CORS saat uji lokal
+
+`server/.env` → `ALLOWED_ORIGINS` hanya memuat `localhost:5173–5176`. Saat build produksi
+disajikan di port lain (mis. `4173`), browser gagal memanggil `/api/health` karena CORS —
+bukan bug frontend. Untuk uji lokal, jalankan `npm run preview -- --port 5173`.
+Di produksi, `ALLOWED_ORIGINS` **wajib** memuat domain Vercel.
