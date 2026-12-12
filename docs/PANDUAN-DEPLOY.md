@@ -5,6 +5,25 @@ Tidak ada data seed: database kosong berarti UI menampilkan empty state, bukan d
 
 ---
 
+## 0. Status deploy saat ini
+
+| Bagian | Status | URL |
+| --- | --- | --- |
+| Frontend (Vercel) | ✅ Live | https://standalone-pi-pied.vercel.app |
+| Backend Discord (Railway) | ⏳ Belum | — |
+
+Yang sudah dipasang di project Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+(Production, Preview, Development). `VITE_VOICE_API_URL` sengaja belum diisi karena
+backend belum di-deploy; tombol voice jatuh ke link undangan Discord.
+
+**Langkah lanjutan di Supabase** (wajib untuk konfirmasi email & OAuth Discord):
+**Authentication → URL Configuration** → `Site URL` = `https://standalone-pi-pied.vercel.app`,
+`Redirect URLs` = `https://standalone-pi-pied.vercel.app/**`.
+
+Deploy ulang setelah mengubah env: `npx vercel --prod`.
+
+---
+
 ## 0a. Cara cepat (dua perintah)
 
 Semua berkas deploy sudah tersedia. Setelah `railway login` dan `npx vercel login`

@@ -4,6 +4,8 @@ Ruang belajar bareng: temukan study partner, jadwalkan sesi mingguan, dan ikut a
 
 > *Learning is better together. Find your people. Show up, grow, and keep going.*
 
+**Live:** https://standalone-pi-pied.vercel.app
+
 Aplikasi berupa **SPA** (web) + aplikasi **Expo** (mobile) yang memakai Supabase
 untuk auth, kelas, partner, sesi belajar, percakapan, dan katalog kursus.
 **Tidak ada data seed maupun mode demo**: database kosong berarti UI menampilkan

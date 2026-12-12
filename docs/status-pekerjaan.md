@@ -135,7 +135,8 @@ cd ../ && node scripts/audit-final.mjs  # 44 PASS, 0 FAIL (jobdesk web)
 | File deploy backend | ✅ | `server/Dockerfile`, `server/.dockerignore`, `docs/PANDUAN-DEPLOY.md` |
 | Backend diuji lokal | ✅ | `/api/health` → `ok:true`, bot Discord tersambung, 3 channel terbaca |
 | Uji build produksi vs backend | ✅ | Modal buka kelas menampilkan tepat 3 channel backend (`General Study`, `Figma Lab`, `Language Exchange`), bukan 6 channel seed |
-| Deploy Vercel + Railway | ⏳ | Menunggu login Railway/Vercel — ikuti `docs/PANDUAN-DEPLOY.md` |
+| Deploy frontend Vercel | ✅ | https://standalone-pi-pied.vercel.app — `/`, `/login` 200; `/app` redirect ke `/login`; login dummy → `Invalid login credentials` (Supabase aktif) |
+| Deploy backend Railway | ⏳ | Opsional (bot Discord). Menunggu login Railway — `bash scripts/deploy-backend.sh` |
 | Seed mobile | ✅ | `mobile/src/data/study-seed.ts` dihapus; `npx tsc --noEmit` mobile hijau, eslint 0 warning |
 
 ### Catatan CORS saat uji lokal
