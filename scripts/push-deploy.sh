@@ -49,14 +49,19 @@ if ! npx --yes vercel whoami >/dev/null 2>&1; then
   echo "Belum login Vercel. Jalankan: npx vercel login"
   exit 1
 fi
-npx --yes vercel --prod --yes
+OUT="$(npx --yes vercel --prod --yes 2>&1)"
+echo "$OUT" | tail -3
 
 echo
 echo "== 3. Verifikasi cepat =="
-URL="$(npx --yes vercel ls --prod 2>/dev/null | grep -oE 'https://[a-z0-9.-]+\.vercel\.app' | head -1 || true)"
+# Ambil alias produksi (bukan URL deployment yang bisa terproteksi).
+URL="$(printf '%s' "$OUT" | grep -oE 'Production URL: *https://[a-z0-9.-]+' | grep -oE 'https://[a-z0-9.-]+' | head -1)"
 if [ -n "$URL" ]; then
-  CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL" || echo 000)"
-  echo "$URL -> HTTP $CODE"
+  for path in / /login /app; do
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${URL}${path}" || echo 000)"
+    echo "  ${path} -> HTTP ${CODE}"
+  done
+  echo "  produksi: $URL"
 else
-  echo "URL tidak terdeteksi otomatis; cek dashboard Vercel."
+  echo "URL produksi tidak terdeteksi; cek dashboard Vercel."
 fi
