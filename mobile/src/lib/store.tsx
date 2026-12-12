@@ -11,19 +11,21 @@ import {
 
 import { Linking } from 'react-native';
 
+import type {
+  CommunityClass,
+  StudyCourse,
+  StudyPartner,
+  StudySession,
+} from '@/lib/types';
 import {
-  INITIAL_CLASSES,
-  INITIAL_SESSIONS,
-  PARTNERS,
-  STANDALONE_DISCORD,
-  type CommunityClass,
-  type StudyPartner,
-  type StudySession,
-} from '@/data/study-seed';
-import { classJoinState, isWeeklyMember, partnerFor, toLocalISODate } from '@/lib/helpers';
-import { isSupabaseConfigured } from '@/lib/config';
+  classJoinState,
+  isWeeklyMember,
+  partnerFor,
+  toLocalISODate,
+  topicVocabulary,
+} from '@/lib/helpers';
+import { DISCORD_SERVER, isSupabaseConfigured } from '@/lib/config';
 import {
-  DEFAULT_USER,
   normalizeUser,
   slugifyUser,
   type SessionUser,
@@ -32,6 +34,7 @@ import {
 import * as authService from '@/lib/services/auth-service';
 import * as classService from '@/lib/services/class-service';
 import * as chatService from '@/lib/services/chat-service';
+import * as courseService from '@/lib/services/course-service';
 import * as discordService from '@/lib/services/discord-link';
 import * as partnerService from '@/lib/services/partner-service';
 import * as voiceService from '@/lib/services/voice-service';
@@ -49,6 +52,9 @@ export interface StoreValue {
   classes: CommunityClass[];
   sessions: StudySession[];
   partners: StudyPartner[];
+  courses: StudyCourse[];
+  topicVocab: string[];
+  channels: string[];
   toast: string | null;
   voiceBusy: string | null;
   partnerQuery: string;
@@ -63,7 +69,6 @@ export interface StoreValue {
     handle: string;
     gender: 'male' | 'female';
   }) => Promise<{ ok: boolean; message?: string }>;
-  signInDemo: (seed?: Partial<SessionUser>) => Promise<void>;
   signOut: () => Promise<void>;
   saveProfile: (user: SessionUser) => Promise<{ ok: boolean; message?: string }>;
   setLearningStyles: (styles: StandaloneLearningStyle[]) => Promise<void>;
@@ -85,14 +90,21 @@ const StoreContext = createContext<StoreValue | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [classes, setClasses] = useState<CommunityClass[]>(INITIAL_CLASSES);
-  const [sessions, setSessions] = useState<StudySession[]>(INITIAL_SESSIONS);
-  const [partners, setPartners] = useState<StudyPartner[]>(PARTNERS);
+  const [classes, setClasses] = useState<CommunityClass[]>([]);
+  const [sessions, setSessions] = useState<StudySession[]>([]);
+  const [partners, setPartners] = useState<StudyPartner[]>([]);
+  const [courses, setCourses] = useState<StudyCourse[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [remote, setRemote] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [voiceInfo, setVoiceInfo] = useState<voiceService.VoiceStatus | null>(null);
   const [partnerQuery, setPartnerQuery] = useState('');
+
+  const topicVocab = useMemo(
+    () => topicVocabulary({ classes, partners, courses }),
+    [classes, partners, courses]
+  );
+  const channels = useMemo(() => voiceInfo?.channels ?? [], [voiceInfo]);
 
   const classesRef = useRef(classes);
   const sessionsRef = useRef(sessions);
@@ -131,14 +143,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!isSupabaseConfigured()) return;
-    const [classResult, sessionResult, partnerResult] = await Promise.all([
+    const [classResult, sessionResult, partnerResult, courseResult] = await Promise.all([
       classService.fetchClasses(),
       chatService.fetchSessions(),
       partnerService.fetchPartners(),
+      courseService.fetchCourses(),
     ]);
     if (classResult.ok) persistClasses(classResult.classes);
     if (sessionResult.ok) persistSessions(sessionResult.sessions);
     if (partnerResult.ok) setPartners(partnerResult.partners);
+    if (courseResult.ok) setCourses(courseResult.courses);
   }, [persistClasses, persistSessions]);
 
   const refreshClasses = useCallback(async () => {
@@ -229,30 +243,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refresh, setUserAndPersist, showToast]
   );
 
-  const signInDemo = useCallback(
-    async (seed?: Partial<SessionUser>) => {
-      const next = normalizeUser({
-        ...DEFAULT_USER,
-        ...seed,
-        userId: DEFAULT_USER.userId,
-        handle: DEFAULT_USER.handle,
-      });
-      setUserAndPersist(next);
-      setRemote(false);
-      showToast(`Mode demo — masuk sebagai ${next.name}`);
-    },
-    [setUserAndPersist, showToast]
-  );
-
   const signOut = useCallback(async () => {
     await authService.signOutRemote();
     setRemote(false);
     setUser(null);
-    setClasses(INITIAL_CLASSES);
-    classesRef.current = INITIAL_CLASSES;
-    setSessions(INITIAL_SESSIONS);
-    sessionsRef.current = INITIAL_SESSIONS;
-    setPartners(PARTNERS);
+    setClasses([]);
+    classesRef.current = [];
+    setSessions([]);
+    sessionsRef.current = [];
+    setPartners([]);
+    setCourses([]);
     void removeKey(SESSION_KEY);
     void removeKey(CLASSES_KEY);
     void removeKey(SESSIONS_KEY);
@@ -567,7 +567,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return;
         }
       }
-      await Linking.openURL(STANDALONE_DISCORD.inviteUrl).catch(() => undefined);
+      await Linking.openURL(DISCORD_SERVER.inviteUrl).catch(() => undefined);
     },
     [voiceInfo]
   );
@@ -616,6 +616,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       classes,
       sessions,
       partners,
+      courses,
+      topicVocab,
+      channels,
       toast,
       voiceBusy,
       partnerQuery,
@@ -624,7 +627,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openDiscord,
       signInWithPassword,
       signUpWithPassword,
-      signInDemo,
       signOut,
       saveProfile,
       setLearningStyles,
@@ -648,6 +650,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       classes,
       sessions,
       partners,
+      courses,
+      topicVocab,
+      channels,
       toast,
       voiceBusy,
       partnerQuery,
@@ -655,7 +660,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       openDiscord,
       signInWithPassword,
       signUpWithPassword,
-      signInDemo,
       signOut,
       saveProfile,
       setLearningStyles,

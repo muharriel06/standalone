@@ -19,7 +19,7 @@ import {
   KNOWN_AVATAR_SVGS,
   POOL_AVATAR_SVGS,
 } from '@/data/avatars';
-import type { CourseIconId, WeeklyHour } from '@/data/study-seed';
+import type { CourseIconId, WeeklyHour } from '@/lib/types';
 import { displayNameFor } from '@/lib/helpers';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 

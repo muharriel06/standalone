@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { ClassCard } from '@/components/class-card';
 import { PageHeader, Screen } from '@/components/screen';
 import { Avatar } from '@/components/ui';
-import type { CommunityClass } from '@/data/study-seed';
+import type { CommunityClass } from '@/lib/types';
 import {
   classJoinState,
   nextReminder,
@@ -19,7 +19,15 @@ import { useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
 
 export default function PartnersScreen() {
-  const { user, classes, partnerQuery, setPartnerQuery, joinClass, declineClass } = useStore();
+  const {
+    user,
+    classes,
+    partnerQuery,
+    setPartnerQuery,
+    joinClass,
+    declineClass,
+    topicVocab,
+  } = useStore();
 
   const learningStyles = useMemo(() => user?.learningStyles ?? [], [user]);
 
@@ -57,8 +65,8 @@ export default function PartnersScreen() {
   );
 
   const aiMatches = useMemo(
-    () => rankClasses(openClasses, partnerQuery, learningStyles).slice(0, 3),
-    [openClasses, partnerQuery, learningStyles]
+    () => rankClasses(openClasses, partnerQuery, learningStyles, topicVocab).slice(0, 3),
+    [openClasses, partnerQuery, learningStyles, topicVocab]
   );
 
   const recommendations = useMemo(
@@ -71,7 +79,7 @@ export default function PartnersScreen() {
     [classes, user]
   );
 
-  const topicGaps = useMemo(() => suggestTopics(openClasses), [openClasses]);
+  const topicGaps = useMemo(() => suggestTopics(openClasses, 4, topicVocab), [openClasses, topicVocab]);
 
   if (!user) return null;
 

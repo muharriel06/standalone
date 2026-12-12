@@ -1,4 +1,4 @@
-import type { StudyPartner } from '@/data/study-seed';
+import type { StudyPartner } from '@/lib/types';
 import { getSupabase } from '@/lib/supabase';
 
 type PartnerRow = {

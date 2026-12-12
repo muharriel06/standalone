@@ -1,13 +1,11 @@
-import {
-  COURSES,
-  COURSE_TOPICS,
-  CURRENT_COURSES,
-  PARTNERS,
-  type CommunityClass,
-  type StudyCourse,
-  type StudyPartner,
-} from '@/data/study-seed';
-import { DEFAULT_USER, type StandaloneLearningStyle } from '@/lib/models';
+import type {
+  CommunityClass,
+  StudyCourse,
+  StudyPartner,
+  StudySession,
+  WeeklyHour,
+} from '@/lib/types';
+import type { StandaloneLearningStyle } from '@/lib/models';
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const CLASS_JOIN_CUTOFF_HOURS = 24;
@@ -53,9 +51,9 @@ export function classReviewStats(cls: CommunityClass): { avg: number; count: num
   return { avg: total / reviews.length, count: reviews.length };
 }
 
-export function partnerFor(userId: string): StudyPartner | undefined {
+export function partnerFor(userId: string, partners: StudyPartner[] = []): StudyPartner | undefined {
   const clean = userId.replace(/^@/, '').toLowerCase();
-  return PARTNERS.find(
+  return partners.find(
     (item) =>
       item.id === userId ||
       item.handle === `@${userId}` ||
@@ -63,9 +61,8 @@ export function partnerFor(userId: string): StudyPartner | undefined {
   );
 }
 
-export function displayNameFor(userId: string): string {
-  if (userId === DEFAULT_USER.userId) return DEFAULT_USER.name;
-  const partner = partnerFor(userId);
+export function displayNameFor(userId: string, partners: StudyPartner[] = []): string {
+  const partner = partnerFor(userId, partners);
   if (partner) return partner.name;
   return (
     userId
@@ -103,11 +100,39 @@ export function isWeeklyMember(cls: CommunityClass, userId: string): boolean {
   return (cls.weeklyMembers ?? cls.participants).includes(userId);
 }
 
-export function courseForTopic(topic: string): StudyCourse | undefined {
-  return (
-    CURRENT_COURSES.find((item) => item.topic === topic) ??
-    COURSES.find((item) => item.topic === topic)
-  );
+export function courseForTopic(topic: string, catalog: StudyCourse[]): StudyCourse | undefined {
+  return catalog.find((item) => item.topic === topic);
+}
+
+// Jam belajar dari sesi nyata, bukan angka contoh.
+export function buildStudyHours(sessions: StudySession[], range: 'week' | 'month'): WeeklyHour[] {
+  const dayLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const hoursByDate = new Map<string, number>();
+  sessions.forEach((session) => {
+    const key = session.date.slice(0, 10);
+    hoursByDate.set(key, (hoursByDate.get(key) ?? 0) + 1);
+  });
+
+  if (range === 'week') {
+    const today = new Date();
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(today);
+      date.setDate(today.getDate() - (6 - index));
+      const value = hoursByDate.get(toLocalISODate(date)) ?? 0;
+      return { day: dayLabels[date.getDay()], label: `${value}h`, value };
+    });
+  }
+
+  const today = new Date();
+  return Array.from({ length: 4 }, (_, index) => {
+    let value = 0;
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - (27 - index * 7 - offset));
+      value += hoursByDate.get(toLocalISODate(date)) ?? 0;
+    }
+    return { day: `M${index + 1}`, label: `${value}h`, value };
+  });
 }
 
 export function formatSessionDate(date: string) {
@@ -137,9 +162,23 @@ type SearchIntent = {
   timeOfDay?: 'morning' | 'afternoon' | 'evening' | 'night';
 };
 
-const TOPIC_VOCAB = Array.from(
-  new Set([...COURSE_TOPICS, ...PARTNERS.flatMap((partner) => partner.topics)])
-).sort((a, b) => b.length - a.length);
+export type TopicSources = {
+  classes?: CommunityClass[];
+  partners?: StudyPartner[];
+  courses?: StudyCourse[];
+};
+
+// Kosakata topik dari data nyata, bukan daftar statis.
+export function topicVocabulary(sources: TopicSources = {}): string[] {
+  const raw = [
+    ...(sources.courses ?? []).map((course) => course.topic),
+    ...(sources.classes ?? []).map((cls) => cls.topic),
+    ...(sources.partners ?? []).flatMap((partner) => partner.topics),
+  ];
+  return Array.from(new Set(raw.map((topic) => topic.trim()).filter(Boolean))).sort(
+    (a, b) => b.length - a.length
+  );
+}
 
 function hourOf(time: string): number {
   const hour = Number.parseInt(time.split(':')[0] ?? '', 10);
@@ -161,9 +200,9 @@ const SLOT_LABEL: Record<NonNullable<SearchIntent['timeOfDay']>, string> = {
   night: 'malam',
 };
 
-function keywordsFor(query: string): SearchIntent {
+function keywordsFor(query: string, vocab: string[]): SearchIntent {
   const q = query.toLowerCase();
-  const topic = TOPIC_VOCAB.find((item) => q.includes(item.toLowerCase()));
+  const topic = vocab.find((item) => q.includes(item.toLowerCase()));
   const mode = /\b(online|discord|remote|daring)\b/.test(q)
     ? 'Online'
     : /\b(offline|tatap|onsite|luring)\b/.test(q)
@@ -233,11 +272,12 @@ export type RankedClass = {
 export function rankClasses(
   classes: CommunityClass[],
   query: string,
-  styles: StandaloneLearningStyle[] = []
+  styles: StandaloneLearningStyle[] = [],
+  vocab: string[] = []
 ): RankedClass[] {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const intent = keywordsFor(trimmed);
+  const intent = keywordsFor(trimmed, vocab);
   const q = trimmed.toLowerCase();
 
   return classes
@@ -342,17 +382,20 @@ export function nextReminder(
   };
 }
 
-export function suggestTopics(openClasses: CommunityClass[], limit = 4): string[] {
+export function suggestTopics(
+  openClasses: CommunityClass[],
+  limit = 4,
+  vocab: string[] = []
+): string[] {
   const coverage = new Map<string, number>();
   openClasses.forEach((cls) => {
     coverage.set(cls.topic, (coverage.get(cls.topic) ?? 0) + 1);
   });
 
-  return TOPIC_VOCAB.filter((topic) => !coverage.has(topic))
+  return vocab
+    .filter((topic) => !coverage.has(topic))
     .slice(0, limit)
-    .concat(
-      TOPIC_VOCAB.filter((topic) => coverage.has(topic)).slice(0, Math.max(0, limit - 1))
-    )
+    .concat(vocab.filter((topic) => coverage.has(topic)).slice(0, Math.max(0, limit - 1)))
     .slice(0, limit);
 }
 
@@ -369,7 +412,8 @@ export type ClassDraft = {
 
 export function suggestClassDraft(
   openClasses: CommunityClass[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  vocab: string[] = []
 ): ClassDraft {
   const coverage = new Map<string, number>();
   openClasses.forEach((cls) => {
@@ -377,8 +421,8 @@ export function suggestClassDraft(
   });
 
   const topic =
-    COURSE_TOPICS.filter((item) => !coverage.has(item))[0] ??
-    COURSE_TOPICS.slice().sort((a, b) => (coverage.get(a) ?? 0) - (coverage.get(b) ?? 0))[0] ??
+    vocab.filter((item) => !coverage.has(item))[0] ??
+    vocab.slice().sort((a, b) => (coverage.get(a) ?? 0) - (coverage.get(b) ?? 0))[0] ??
     'Study circle';
 
   const date = new Date(now);

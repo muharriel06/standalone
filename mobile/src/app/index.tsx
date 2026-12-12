@@ -61,8 +61,7 @@ const FIVE_FOUNDATIONS = [
 ] as const;
 
 export default function LandingScreen() {
-  const { user, signInDemo } = useStore();
-  const [busy, setBusy] = useState(false);
+  const { user } = useStore();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -71,11 +70,8 @@ export default function LandingScreen() {
     return <Redirect href="/(tabs)/dashboard" />;
   }
 
-  const startDemo = async () => {
-    setBusy(true);
-    await signInDemo();
-    setBusy(false);
-    router.replace('/(tabs)/dashboard');
+  const startDemo = () => {
+    router.replace('/login');
   };
 
   const heroHeight = Math.max(height, 640);
@@ -196,16 +192,10 @@ export default function LandingScreen() {
 
             <Pressable
               onPress={startDemo}
-              disabled={busy}
-              style={({ pressed }) => [
-                styles.demoCta,
-                (pressed || busy) && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.demoCta, pressed && styles.pressed]}
               accessibilityRole="button"
             >
-              <Text style={styles.demoCtaText}>
-                {busy ? 'Menyiapkan...' : 'Coba mode demo'}
-              </Text>
+              <Text style={styles.demoCtaText}>Masuk atau daftar akun</Text>
             </Pressable>
           </View>
         </View>

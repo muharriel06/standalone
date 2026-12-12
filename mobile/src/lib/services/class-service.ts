@@ -1,4 +1,4 @@
-import type { ClassReview, CommunityClass } from '@/data/study-seed';
+import type { ClassReview, CommunityClass } from '@/lib/types';
 import { getSupabase } from '@/lib/supabase';
 
 type ClassRow = {

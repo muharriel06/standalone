@@ -21,14 +21,9 @@ import {
   PremiumArt,
   ProgressBar,
 } from '@/components/ui';
+import type { CommunityClass, WeeklyHour } from '@/lib/types';
 import {
-  COURSES,
-  MONTHLY_HOURS,
-  WEEKLY_HOURS,
-  type CommunityClass,
-  type WeeklyHour,
-} from '@/data/study-seed';
-import {
+  buildStudyHours,
   classWeekComplete,
   courseForTopic,
   isWeeklyMember,
@@ -135,7 +130,7 @@ function WeatherWidget() {
 }
 
 export default function DashboardScreen() {
-  const { user, classes, setPartnerQuery } = useStore();
+  const { user, classes, sessions, courses: courseCatalog, setPartnerQuery } = useStore();
   const [courseIndex, setCourseIndex] = useState(0);
   const [tab, setTab] = useState<'all' | 'newest' | 'top' | 'popular'>('all');
   const [metric, setMetric] = useState<'hours' | 'courses'>('hours');
@@ -161,18 +156,21 @@ export default function DashboardScreen() {
 
   const safeIndex = weekItems.length ? Math.min(courseIndex, weekItems.length - 1) : 0;
   const currentClass = weekItems[safeIndex];
-  const currentMeta = currentClass ? courseForTopic(currentClass.topic) : undefined;
-  const firstName = user?.name.split(/\s+/)[0] || 'Muhe';
+  const currentMeta = currentClass ? courseForTopic(currentClass.topic, courseCatalog) : undefined;
+  const firstName = user?.name.split(/\s+/)[0] || 'Kamu';
 
   const courses = useMemo(() => {
-    const list = [...COURSES];
+    const list = [...courseCatalog];
     if (tab === 'top') list.sort((a, b) => b.rating - a.rating);
     if (tab === 'popular') list.sort((a, b) => b.students - a.students);
     if (tab === 'newest') list.reverse();
     return list;
-  }, [tab]);
+  }, [tab, courseCatalog]);
 
-  const chartData: WeeklyHour[] = period === 'Weekly' ? WEEKLY_HOURS : MONTHLY_HOURS;
+  const chartData: WeeklyHour[] = useMemo(
+    () => buildStudyHours(sessions, period === 'Weekly' ? 'week' : 'month'),
+    [sessions, period]
+  );
   const todayLabel = useMemo(
     () =>
       new Date().toLocaleDateString('en-US', {
@@ -605,7 +603,7 @@ export default function DashboardScreen() {
           <LineChart data={chartData} />
         ) : (
           <View style={{ gap: 12, marginTop: 16 }}>
-            {COURSES.map((course) => {
+            {courses.map((course) => {
               const progress = course.progress ?? 0;
               return (
                 <View key={course.id}>

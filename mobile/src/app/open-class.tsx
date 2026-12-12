@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 
 import { Screen } from '@/components/screen';
 import { Button, Card, Chip } from '@/components/ui';
-import { STANDALONE_DISCORD, type CommunityClass } from '@/data/study-seed';
+import type { CommunityClass } from '@/lib/types';
 import {
   CLASS_JOIN_CUTOFF_HOURS,
   suggestClassDraft,
@@ -17,7 +17,7 @@ import { colors, radius, shadow, spacing } from '@/lib/theme';
 const SEAT_OPTIONS = [4, 6, 8, 10, 12];
 
 export default function OpenClassScreen() {
-  const { user, classes, createClass } = useStore();
+  const { user, classes, channels, topicVocab, createClass } = useStore();
 
   const [topic, setTopic] = useState('');
   const [date, setDate] = useState(() => {
@@ -27,7 +27,7 @@ export default function OpenClassScreen() {
   });
   const [time, setTime] = useState('19:00');
   const [mode, setMode] = useState<'Online' | 'Offline'>('Online');
-  const [channel, setChannel] = useState<string>(STANDALONE_DISCORD.channels[0]);
+  const [channel, setChannel] = useState<string>(channels[0] ?? '');
   const [location, setLocation] = useState('');
   const [seats, setSeats] = useState(8);
   const [note, setNote] = useState('');
@@ -37,13 +37,13 @@ export default function OpenClassScreen() {
   if (!user) return null;
 
   const applyAiDraft = () => {
-    const draft = suggestClassDraft(classes);
+    const draft = suggestClassDraft(classes, new Date(), topicVocab);
     setTopic(draft.topic);
     setNote(draft.note);
     setDate(draft.date);
     setTime(draft.time);
     setMode(draft.mode);
-    setChannel(draft.channel);
+    setChannel(channels.includes(draft.channel) ? draft.channel : channels[0] ?? '');
     setSeats(draft.seats);
     setAiReason(draft.reason);
     setError('');
@@ -53,6 +53,10 @@ export default function OpenClassScreen() {
     const cleanTopic = topic.trim();
     if (!cleanTopic) {
       setError('Tulis topik kelas dulu.');
+      return;
+    }
+    if (mode === 'Online' && !channel) {
+      setError('Belum ada channel Discord dari backend. Pilih mode tatap muka atau aktifkan backend voice.');
       return;
     }
     const start = new Date(`${date}T${time}:00`);
@@ -175,7 +179,7 @@ export default function OpenClassScreen() {
           <View style={{ gap: spacing.sm }}>
             <Text style={styles.label}>Discord channel</Text>
             <View style={styles.chips}>
-              {STANDALONE_DISCORD.channels.map((option) => (
+              {channels.map((option) => (
                 <Chip
                   key={option}
                   label={`#${option}`}

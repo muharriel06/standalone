@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, Pill } from '@/components/ui';
-import { STANDALONE_DISCORD } from '@/data/study-seed';
+import { DISCORD_SERVER } from '@/lib/config';
 import {
   discordChannelUrl,
   discordWebChannelUrl,
@@ -46,7 +46,7 @@ export function VoiceRoomCard({ channelLabel }: { channelLabel: string }) {
         return;
       }
     }
-    await Linking.openURL(STANDALONE_DISCORD.inviteUrl).catch(() => undefined);
+    await Linking.openURL(DISCORD_SERVER.inviteUrl).catch(() => undefined);
   }, [channelLabel, status]);
 
   const handleJoin = async () => {

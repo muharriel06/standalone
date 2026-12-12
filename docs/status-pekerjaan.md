@@ -133,5 +133,6 @@ cd ../ && node scripts/audit-final.mjs  # 44 PASS, 0 FAIL (jobdesk web)
 | Smoke test UI | ✅ | Login, Dashboard, Partners, Messages, Schedule, Settings, Courses render tanpa crash |
 | SQL produksi tanpa demo | ✅ | `supabase/setup-produksi.sql`; file demo di `supabase/demo/` |
 | File deploy backend | ✅ | `server/Dockerfile`, `server/.dockerignore`, `docs/PANDUAN-DEPLOY.md` |
-| Deploy Vercel + Railway | ⏳ | Belum dijalankan — ikuti `docs/PANDUAN-DEPLOY.md` |
-| Seed mobile | ⏳ | `mobile/src/data/study-seed.ts` masih ada (14 file memakainya) |
+| Backend diuji lokal | ✅ | `/api/health` → `ok:true`, bot Discord tersambung, 3 channel terbaca |
+| Deploy Vercel + Railway | ⏳ | Menunggu login Railway/Vercel — ikuti `docs/PANDUAN-DEPLOY.md` |
+| Seed mobile | ✅ | `mobile/src/data/study-seed.ts` dihapus; `npx tsc --noEmit` mobile hijau, eslint 0 warning |

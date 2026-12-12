@@ -42,6 +42,11 @@
   - **Siap deploy.** `server/Dockerfile` + `server/.dockerignore`, panduan
     `docs/PANDUAN-DEPLOY.md`, dan SQL produksi tanpa data demo
     (`supabase/setup-produksi.sql`). File demo dipindah ke `supabase/demo/`.
+  - **Mobile ikut dibersihkan.** `mobile/src/data/study-seed.ts` dihapus; tipe
+    pindah ke `mobile/src/lib/types.ts`, katalog kursus lewat
+    `mobile/src/lib/services/course-service.ts`, channel Discord dari
+    `voiceInfo.channels`, dan `signInDemo` (mode demo) dihapus dari store, login,
+    serta landing screen. `npx tsc --noEmit` di `mobile/` hijau.
 
 - **3.7 — 2026-12-11**
   - **Kontrak backend siap produksi.** Service web + mobile tidak lagi mempertahankan data seed partner saat Supabase aktif; partner kosong menampilkan empty state, bukan data palsu. Sesi/pesan memakai tabel nyata, dan join kelas memakai INSERT (bukan upsert yang butuh izin UPDATE).
@@ -419,7 +424,8 @@ mobile/                          # companion app (Expo)
     │   ├── open-class.tsx       # buka kelas
     │   └── schedule-session.tsx # jadwal sesi
     ├── components/              # ui.tsx, screen.tsx, class-card.tsx
-    ├── data/study-seed.ts       # sisa seed mobile (menyusul dihapus)
+    ├── lib/types.ts             # tipe domain (sama dengan web)
+    ├── lib/services/course-service.ts  # katalog kursus (tabel courses)
     └── lib/                     # models, helpers, storage, theme, store
 
 public/
@@ -556,5 +562,5 @@ Smoke test `npm run preview`: `/`, `/login`, `/app`, dan `/avatars/avatar-muhe.s
 ### Catatan lanjutan
 
 - `@studio-freight/lenis` sudah deprecated (pengganti: `lenis`). Dipertahankan agar migrasi tidak menambah risiko; jadwalkan upgrade terpisah.
-- Web tidak lagi memakai seed/localStorage; mobile masih membawa `mobile/src/data/study-seed.ts` dan perlu disamakan.
+- Web dan mobile sama-sama tidak lagi memakai seed/localStorage; keduanya membaca Supabase.
 - Panduan setup, struktur, dan deployment ada di `README.md`.

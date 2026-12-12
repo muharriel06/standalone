@@ -12,9 +12,7 @@ import {
 
 import { PageHeader, Screen } from '@/components/screen';
 import { Avatar } from '@/components/ui';
-import { PARTNER_ROOM } from '@/data/study-seed';
 import { displayNameFor, partnerFor } from '@/lib/helpers';
-import { DEFAULT_USER } from '@/lib/models';
 import { fetchMessages, sendMessage } from '@/lib/services/chat-service';
 import { useStore } from '@/lib/store';
 import { colors, radius, shadow } from '@/lib/theme';
@@ -60,7 +58,7 @@ function seedThreads(): Record<string, Message[]> {
 }
 
 function buildContact(userId: string, partnersList: ReturnType<typeof useStore>['partners']): Contact {
-  const partner = partnersList.find((item) => item.id === userId) ?? partnerFor(userId);
+  const partner = partnersList.find((item) => item.id === userId) ?? partnerFor(userId, partnersList);
   if (partner) {
     return {
       id: partner.id,
@@ -70,10 +68,7 @@ function buildContact(userId: string, partnersList: ReturnType<typeof useStore>[
       availability: partner.availability,
     };
   }
-  if (userId === 'muhe') {
-    return { id: 'muhe', name: DEFAULT_USER.name, handle: DEFAULT_USER.handle };
-  }
-  return { id: `contact-${userId}`, name: displayNameFor(userId), handle: `@${userId}` };
+  return { id: `contact-${userId}`, name: displayNameFor(userId, partnersList), handle: `@${userId}` };
 }
 
 export default function MessagesScreen() {
@@ -180,8 +175,6 @@ export default function MessagesScreen() {
       }));
     }
   };
-
-  void PARTNER_ROOM;
 
   return (
     <KeyboardAvoidingView

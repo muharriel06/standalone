@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ClassCard } from '@/components/class-card';
 import { PageHeader, Screen } from '@/components/screen';
 import { ModalShell } from '@/components/ui';
-import type { CommunityClass } from '@/data/study-seed';
+import type { CommunityClass } from '@/lib/types';
 import { classIsCompleted, findUserReview } from '@/lib/helpers';
 import { useStore } from '@/lib/store';
 import { colors, radius, spacing } from '@/lib/theme';

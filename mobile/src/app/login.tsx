@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui';
-import { DEFAULT_USER } from '@/lib/models';
 import { useStore } from '@/lib/store';
 import { radius, spacing } from '@/lib/theme';
 
@@ -25,11 +24,11 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const LOGO = require('../../assets/images/logo-full.png');
 
 export default function LoginScreen() {
-  const { user, configured, signInWithPassword, signUpWithPassword, signInDemo } = useStore();
+  const { user, configured, signInWithPassword, signUpWithPassword } = useStore();
   const [mode, setMode] = useState<Mode>('login');
-  const [name, setName] = useState(DEFAULT_USER.name);
-  const [handle, setHandle] = useState(DEFAULT_USER.handle);
-  const [email, setEmail] = useState(DEFAULT_USER.email);
+  const [name, setName] = useState('');
+  const [handle, setHandle] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('standalone123');
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [busy, setBusy] = useState(false);
@@ -50,14 +49,7 @@ export default function LoginScreen() {
     setNotice(null);
 
     if (!configured) {
-      if (name.trim().length < 2) {
-        setError('Nama minimal 2 karakter.');
-        return;
-      }
-      setBusy(true);
-      await signInDemo({ name: name.trim(), email: email.trim() || DEFAULT_USER.email });
-      setBusy(false);
-      router.replace('/(tabs)/dashboard');
+      setError('Backend belum dikonfigurasi. Isi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di mobile/.env.');
       return;
     }
 
@@ -109,17 +101,6 @@ export default function LoginScreen() {
       setError(result.message ?? 'Gagal mendaftar.');
       return;
     }
-    router.replace('/(tabs)/dashboard');
-  };
-
-  const useDemo = async () => {
-    setError(null);
-    setBusy(true);
-    await signInDemo({
-      name: name.trim() || DEFAULT_USER.name,
-      email: email.trim() || DEFAULT_USER.email,
-    });
-    setBusy(false);
     router.replace('/(tabs)/dashboard');
   };
 
@@ -307,27 +288,6 @@ export default function LoginScreen() {
               </Pressable>
             </View>
 
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>atau</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <Pressable
-              onPress={useDemo}
-              disabled={busy}
-              style={({ pressed }) => [styles.demoButton, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={styles.demoButtonText}>
-                {configured ? 'Masuk cepat tanpa akun (mode demo)' : 'Masuk cepat sebagai @muhe'}
-              </Text>
-            </Pressable>
-
-            <Text style={styles.note}>
-              {configured
-                ? 'Mode demo tidak menyimpan data ke server — hanya di perangkat ini.'
-                : 'Supabase belum dikonfigurasi. Login masih lokal (tanpa verifikasi password).'}
-            </Text>
           </View>
 
           <View style={styles.footer}>

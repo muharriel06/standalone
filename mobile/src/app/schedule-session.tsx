@@ -5,13 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 
 import { Screen } from '@/components/screen';
 import { Avatar, Button, Card, Chip } from '@/components/ui';
-import {
-  COURSE_TOPICS,
-  PARTNERS,
-  PARTNER_ROOM,
-  STANDALONE_DISCORD,
-  type StudySession,
-} from '@/data/study-seed';
+import type { StudySession } from '@/lib/types';
 import { toLocalISODate } from '@/lib/helpers';
 import { useStore } from '@/lib/store';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
@@ -22,22 +16,21 @@ export default function ScheduleSessionScreen() {
     partnerName?: string;
     topic?: string;
   }>();
-  const { saveSession, partners, remote, showToast } = useStore();
-  const availablePartners = remote ? partners : partners.length > 0 ? partners : PARTNERS;
+  const { saveSession, partners, channels, topicVocab, showToast } = useStore();
+  const availablePartners = partners;
 
   const initialPartner =
     availablePartners.find((partner) => partner.id === params.partnerId) ??
     availablePartners.find((partner) => partner.name === params.partnerName) ??
     availablePartners.find((partner) => partner.topics.includes(params.topic ?? '')) ??
     availablePartners[0];
-  const initialRoom = initialPartner ? PARTNER_ROOM[initialPartner.id] : undefined;
 
   const [partnerId, setPartnerId] = useState(initialPartner?.id ?? '');
   const [topic, setTopic] = useState(params.topic || initialPartner?.topics[0] || '');
   const [date, setDate] = useState(() => toLocalISODate());
   const [time, setTime] = useState('19:00');
-  const [mode, setMode] = useState<'Online' | 'Offline'>(initialRoom?.mode ?? 'Online');
-  const [channel, setChannel] = useState(initialRoom?.channel ?? STANDALONE_DISCORD.channels[0]);
+  const [mode, setMode] = useState<'Online' | 'Offline'>('Online');
+  const [channel, setChannel] = useState(channels[0] ?? '');
   const [location, setLocation] = useState(initialPartner?.location ?? '');
 
   const selectedPartner =
@@ -45,18 +38,17 @@ export default function ScheduleSessionScreen() {
   const topicOptions = useMemo(
     () =>
       selectedPartner
-        ? Array.from(new Set([topic, ...COURSE_TOPICS, ...selectedPartner.topics]))
+        ? Array.from(new Set([topic, ...topicVocab, ...selectedPartner.topics].filter(Boolean)))
         : topic
           ? [topic]
           : [],
-    [topic, selectedPartner]
+    [topic, selectedPartner, topicVocab]
   );
 
   const selectPartner = (id: string) => {
     const partner = availablePartners.find((item) => item.id === id);
-    const room = PARTNER_ROOM[id];
     setPartnerId(id);
-    setChannel(room?.channel ?? STANDALONE_DISCORD.channels[0]);
+    setChannel(channels[0] ?? '');
     if (partner) {
       setLocation(partner.location);
       if (!topic) setTopic(partner.topics[0]);
@@ -193,7 +185,7 @@ export default function ScheduleSessionScreen() {
           <View style={{ gap: spacing.sm }}>
             <Text style={styles.label}>Discord channel</Text>
             <View style={styles.chips}>
-              {STANDALONE_DISCORD.channels.map((option) => (
+              {channels.map((option) => (
                 <Chip
                   key={option}
                   label={`#${option}`}

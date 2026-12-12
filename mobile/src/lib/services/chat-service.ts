@@ -1,4 +1,4 @@
-import type { StudySession } from '@/data/study-seed';
+import type { StudySession } from '@/lib/types';
 import { getSupabase } from '@/lib/supabase';
 
 async function currentUserId(): Promise<string | null> {

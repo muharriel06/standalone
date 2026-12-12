@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AvatarStack } from '@/components/ui';
-import type { CommunityClass } from '@/data/study-seed';
+import type { CommunityClass } from '@/lib/types';
 import {
   classHasStarted,
   classIsCompleted,
